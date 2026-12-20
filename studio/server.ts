@@ -2,6 +2,7 @@ import {createServer} from 'node:http'
 import {readFileSync,mkdirSync,rmSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
+import {timeline} from './timeline.ts'
 import {Comfy,processJob} from './comfy.ts'
 import {propose} from './agent.ts'
 import {Store} from './store.ts'
@@ -42,6 +43,8 @@ createServer(async(req,res)=>{
  if(c.op==='submit'||c.op==='refresh'||c.op==='cancel'){
  running.add(c.project)
  try{result=await processJob(db,comfy,c)}finally{running.delete(c.project)}
+ }else if(c.op==='readCut'||c.op==='recordCut'||c.op==='suggestCut'||c.op==='forkCut'||c.op==='compose'){
+ result=await timeline(db,c)
  }else result=c.op==='propose'?await propose(c.ask,db.current(c.project,c.head)):db.run(c)
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result))
  }catch(e){const error=e instanceof Error?e.message:'Request failed';console.error(JSON.stringify({error}));res.writeHead(400);res.end(JSON.stringify({error}))}

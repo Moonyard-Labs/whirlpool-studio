@@ -21,7 +21,10 @@ export const workflow=z.strictObject({
 })
 export const jobSchema=z.strictObject({id,story:id,shot:id,created:z.string(),input:z.string(),graph:workflow,hash:z.string(),endpoint:z.string(),remote:z.string(),status:z.enum(['submitting','queued','failed','complete','cancelled']),error:z.string(),reference:assetName.nullable(),output:assetName.nullable()})
 export type Job=z.infer<typeof jobSchema>
-export const projectSchema=z.strictObject({schema:z.literal(2),id,title,jobs:z.array(jobSchema).default([]),stories:z.array(storySchema)})
+export const cutSchema=z.strictObject({id,story:id,source:z.string().max(300000),created:z.string()})
+export type CutRecord=z.infer<typeof cutSchema>
+export const timing=z.strictObject({field:z.enum(['start','end','sourceIn','volume','x','y','rotation','opacity']),value:z.number().min(-100000).max(100000)})
+export const projectSchema=z.strictObject({schema:z.literal(2),id,title,cuts:z.array(cutSchema).default([]),jobs:z.array(jobSchema).default([]),stories:z.array(storySchema)})
 export type Story=z.infer<typeof storySchema>
 export type Project=z.infer<typeof projectSchema>
 export type Snapshot={project:Project,head:string}
@@ -30,7 +33,7 @@ export function newStory(name:string):Story{
 }
 export function migrate(value:unknown):Project{
  const old=z.object({schema:z.literal(1),id,title,stories:z.array(storySchema.omit({drafts:true,approved:true,shots:true}))}).safeParse(value)
- if(old.success)return {...old.data,schema:2,jobs:[],stories:old.data.stories.map(s=>({...newStory(s.title),...s}))}
+ if(old.success)return {...old.data,schema:2,cuts:[],jobs:[],stories:old.data.stories.map(s=>({...newStory(s.title),...s}))}
  return projectSchema.parse(value)
 }
 export const ask=z.strictObject({mode:z.enum(['alternatives','breakdown','shot']),instruction:z.string().trim().min(1).max(4000),story:id,selected:id.nullable()})
@@ -54,6 +57,10 @@ export const command=z.discriminatedUnion('op',[
  base.extend({op:z.literal('submit'),story:id,shot:id,workflow}),
  base.extend({op:z.enum(['refresh','cancel']),job:id}),
  base.extend({op:z.literal('attach'),story:id,shot:id,data:z.base64(),source:z.enum(['Import','Mock test card'])}),
+ base.extend({op:z.literal('readCut'),cut:id}),
+ base.extend({op:z.literal('recordCut'),cut:id,digest:z.string()}),
+ base.extend({op:z.literal('suggestCut'),cut:id,digest:z.string(),shot:id,instruction:z.string().trim().min(1).max(4000)}),
+ base.extend({op:z.literal('forkCut'),cut:id,digest:z.string(),shot:id,patch:timing}),
  base.extend({op:z.literal('compose'),story:id,width:z.int().min(16).max(8192),height:z.int().min(16).max(8192)}),
  base.extend({op:z.literal('inspect'),revision:base.shape.head})
 ])

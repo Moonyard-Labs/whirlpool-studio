@@ -92,7 +92,7 @@ function Studio(){
  </Show>
  <Show when={page()==='Storyboard'}><Board {...context}/></Show>
  <Show when={page()==='Production'}><Production {...context} jobs={project()!.jobs}/></Show>
- <Show when={page()==='Edit'}><Cut {...context}/></Show>
+ <Show when={page()==='Edit'}><Cut {...context} cuts={project()!.cuts}/></Show>
  <Show when={page()==='History'}><History {...context}/></Show>
  </Show>
  </main></fieldset>

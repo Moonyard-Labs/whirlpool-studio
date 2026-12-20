@@ -1,4 +1,6 @@
 import {createSignal,For,Show,onMount} from 'solid-js'
+import type {CutView} from './timeline.ts'
+import type {CutRecord,Command} from './model.ts'
 import type {Context} from './creative.tsx'
 import {inputs,isVideo,type Project,type Shot,type Story} from './model.ts'
 export function Takes(c:Context&{shot:Shot,choose:(id:string)=>void}){
@@ -34,12 +36,34 @@ export function Takes(c:Context&{shot:Shot,choose:(id:string)=>void}){
  <button disabled={take.id===c.shot.approvedTake} onClick={()=>c.choose(take.id)}>{take.id===c.shot.approvedTake?'Approved':'Approve take'}</button>
  </div>}</For></section></>
 }
-export function Cut(c:Context){
- const [folder,path]=createSignal(''),[width,w]=createSignal(1080),[height,h]=createSignal(1920)
- return <article><h2>New editor cut</h2><p>Approved takes in shot order. Missing takes leave gaps. Each build creates a separate editable project, never overwriting a manual cut.</p>
+type Patch=Extract<Command,{op:'forkCut'}>['patch']
+export function Cut(c:Context&{cuts:CutRecord[]}){
+ const [view,show]=createSignal<CutView>(),[width,w]=createSignal(1080),[height,h]=createSignal(1920)
+ const [instruction,say]=createSignal(''),[proposal,preview]=createSignal<{shot:string,patch:Patch}>()
+ const cuts=()=>c.cuts.filter(x=>x.story===c.story().id)
+ function load(cmd:Command){
+ c.run(async()=>{
+ const next=await c.request<CutView>(cmd)
+ c.accept(next.snapshot);show(next);preview(undefined)
+ })
+ }
+ const base=()=>({...c.base(),cut:view()!.cut.id,digest:view()!.digest})
+ return <article><h2>Editor cuts</h2><p>Approved takes in shot order. Missing takes leave gaps. Each build creates a separate editable project.</p>
  <section><label>Width<input type="number" value={width()} onInput={e=>w(+e.currentTarget.value)}/></label><label>Height<input type="number" value={height()} onInput={e=>h(+e.currentTarget.value)}/></label></section>
- <button disabled={c.dirty()} onClick={()=>c.run(async()=>{path(await c.request<string>({op:'compose',...c.base(),story:c.story().id,width:width(),height:height()}))})}>Build desktop composition</button>
- <Show when={folder()}><p>Open this folder in the upstream desktop editor to trim, preview and export:</p><code>{folder()}</code></Show></article>
+ <button disabled={c.dirty()} onClick={()=>load({op:'compose',...c.base(),story:c.story().id,width:width(),height:height()})}>Build desktop composition</button>
+ <For each={cuts()}>{cut=><button disabled={c.dirty()} onClick={()=>load({op:'readCut',...c.base(),cut:cut.id})}>Load · {new Date(cut.created).toLocaleString()}</button>}</For>
+ <Show when={view()}>{v=><><p>Open this folder in the desktop editor to trim, preview and export. Reload after manual edits.</p><code>{v().folder}</code>
+ <pre>{v().source}</pre>
+ <Show when={v().source!==v().cut.source}><button disabled={c.dirty()} onClick={()=>load({op:'recordCut',...base()})}>Record desktop changes</button></Show>
+ <label>Shot<select value={c.selected()||''} onChange={e=>{c.pick(e.currentTarget.value);preview(undefined)}}><For each={c.story().shots}>{s=><option selected={s.id===c.selected()} value={s.id}>{s.scene} · {s.id.slice(0,6)}</option>}</For></select></label>
+ <label>Codex · one numeric clip change<input placeholder="Set the end time to 3 seconds" value={instruction()} onInput={e=>say(e.currentTarget.value)}/></label>
+ <button disabled={c.dirty()||!instruction().trim()||v().source!==v().cut.source} onClick={()=>c.run(async()=>{
+ const shot=c.selected()!
+ preview({shot,patch:await c.request<Patch>({op:'suggestCut',...base(),shot,instruction:instruction()})})
+ })}>Propose clip edit</button>
+ <Show when={proposal()}>{p=><><p>{p().patch.field} → {p().patch.value}. Fork copies the entry and registered media only.</p>
+ <button disabled={c.dirty()} onClick={()=>load({op:'forkCut',...base(),...p()})}>Apply in new cut</button>
+ <button onClick={()=>preview(undefined)}>Reject</button></>}</Show></>}</Show></article>
 }
 export function History(c:Context){
  const [entries,list]=createSignal<string[]>([]),[old,inspect]=createSignal<Story>()

@@ -1,4 +1,4 @@
-import {compose,register} from './media.ts'
+import {register} from './media.ts'
 import {isDeepStrictEqual} from 'node:util'
 import {execFileSync} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
@@ -41,7 +41,7 @@ export class Store{
  mkdirSync(this.dir(key))
  this.git(key,'init','-b','main')
  writeFileSync(join(this.dir(key),'.git','info','exclude'),'\n/media/\n/cuts/\n',{flag:'a'})
- return this.commit({schema:2,jobs:[],id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
+ return this.commit({schema:2,cuts:[],jobs:[],id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
  }
  if(c.op==='open')return this.open(c.project)
  const p=this.current(c.project,c.head)
@@ -49,10 +49,9 @@ export class Store{
  if(c.op==='inspect')return migrate(JSON.parse(this.git(p.id,'show',c.revision+':project.json')))
  if(c.op==='cancel'||c.op==='refresh'||c.op==='submit')throw Error('Use job handler')
  if(c.op==='propose')throw Error('Use agent handler')
- if(c.op==='attach'||c.op==='compose'){
+ if(c.op==='attach'){
  const story=p.stories.find(s=>s.id===c.story)
  if(!story)throw Error('Story not found')
- if(c.op==='compose')return compose(this.dir(p.id),story,c.width,c.height)
  const shot=story.shots.find(s=>s.id===c.shot)
  if(!shot)throw Error('Shot not found')
  register(this.dir(p.id),shot,Buffer.from(c.data,'base64'),c.source)
