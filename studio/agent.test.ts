@@ -4,7 +4,7 @@ import {parseProposal} from './agent.ts'
 import {newStory,type Project,validateStory} from './model.ts'
 test('proposal validation, promotion and targeted shot edit',()=>{
  const s=newStory('Test')
- const p:Project={id:crypto.randomUUID(),title:'Project',schema:2,stories:[s]}
+ const p:Project={id:crypto.randomUUID(),title:'Project',schema:2,jobs:[],stories:[s]}
  const args={story:s.id,selected:null,instruction:'test',mode:'alternatives' as const}
  const response={drafts:['A','B','C'].map(text=>({title:text,text}))}
  const proposal=parseProposal(args,p,response)

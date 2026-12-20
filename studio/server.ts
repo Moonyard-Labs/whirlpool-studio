@@ -2,10 +2,13 @@ import {createServer} from 'node:http'
 import {readFileSync,mkdirSync,rmSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
+import {Comfy,processJob} from './comfy.ts'
 import {propose} from './agent.ts'
 import {Store} from './store.ts'
 import {assetName,command} from './model.ts'
 const port=Number(process.env.PORT||4321),host='127.0.0.1:'+port
+const running=new Set<string>()
+const comfy=new Comfy(process.env.COMFY_URL||'http://127.0.0.1:8188',process.env.COMFY_TOKEN)
 const db=new Store(process.env.WHIRLPOOL_HOME||join(homedir(),'Whirlpool'))
 const lock=join(db.root,'.studio-lock')
 mkdirSync(lock)
@@ -34,7 +37,12 @@ createServer(async(req,res)=>{
  let size=0
  for await(const part of req){if((size+=part.length)>96000000)throw Error('Request too large');parts.push(part)}
  const c=command.parse(JSON.parse(Buffer.concat(parts).toString()))
- const result=c.op==='propose'?await propose(c.ask,db.current(c.project,c.head)):db.run(c)
+ if('project' in c&&running.has(c.project)&&c.op!=='open')throw Error('Generation request in progress; retry when finished')
+ let result
+ if(c.op==='submit'||c.op==='refresh'||c.op==='cancel'){
+ running.add(c.project)
+ try{result=await processJob(db,comfy,c)}finally{running.delete(c.project)}
+ }else result=c.op==='propose'?await propose(c.ask,db.current(c.project,c.head)):db.run(c)
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result))
  }catch(e){const error=e instanceof Error?e.message:'Request failed';console.error(JSON.stringify({error}));res.writeHead(400);res.end(JSON.stringify({error}))}
 }).listen(port,'127.0.0.1',()=>console.log('Whirlpool Studio http://'+host))

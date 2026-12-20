@@ -1,6 +1,7 @@
 import {createSignal,For,Show,onMount} from 'solid-js'
 import {render} from 'solid-js/web'
 import {type Command,type Snapshot,type Story,newStory} from './model.ts'
+import {Production} from './production.tsx'
 import {Cut,History} from './review.tsx'
 import {Assistant,Versions,Board} from './creative.tsx'
 import './studio.css'
@@ -61,7 +62,7 @@ function Studio(){
  <button disabled={dirty()} onClick={()=>add('create')}>＋ New project</button>
  <Show when={project()}>
  <small>Workspace</small>
- <For each={['Stories','Writing','Storyboard','Edit','History']}>{(name,i)=><button classList={{active:page()===name}} disabled={i()>0&&!project()?.stories.length} onClick={()=>setPage(name)}>{name}</button>}</For>
+ <For each={['Stories','Writing','Storyboard','Production','Edit','History']}>{(name,i)=><button classList={{active:page()===name}} disabled={i()>0&&!project()?.stories.length} onClick={()=>setPage(name)}>{name}</button>}</For>
  <Show when={project()?.stories.length}><small>In focus</small><span>{story().title}</span></Show>
  </Show>
  </aside>
@@ -90,6 +91,7 @@ function Studio(){
  </article>
  </Show>
  <Show when={page()==='Storyboard'}><Board {...context}/></Show>
+ <Show when={page()==='Production'}><Production {...context} jobs={project()!.jobs}/></Show>
  <Show when={page()==='Edit'}><Cut {...context}/></Show>
  <Show when={page()==='History'}><History {...context}/></Show>
  </Show>

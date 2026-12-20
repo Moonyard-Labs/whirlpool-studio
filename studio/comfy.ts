@@ -1,0 +1,101 @@
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {z} from 'zod'
+import {inputs,isVideo,type Command,type Job} from './model.ts'
+import {hash,register} from './media.ts'
+import type {Store} from './store.ts'
+
+class ExecutionFailure extends Error{}
+const file=z.object({filename:z.string(),subfolder:z.string().default(''),type:z.literal('output')})
+const output=z.object({images:z.array(file).optional(),gifs:z.array(file).optional(),videos:z.array(file).optional()})
+const history=z.object({status:z.object({status_str:z.string()}).optional(),outputs:z.record(z.string(),z.unknown()).optional()})
+export class Comfy {
+ url:string
+ token?:string
+ constructor(endpoint:string,token?:string){
+ const u=new URL(endpoint)
+ if(u.username||u.password||u.search||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw Error('Use HTTPS or a loopback tunnel for ComfyUI')
+ this.url=u.href.replace(/\/$/,'');this.token=token
+ }
+ async send(path:string,body?:FormData|object){
+ const headers=new Headers()
+ if(this.token)headers.set('Authorization','Bearer '+this.token)
+ if(body&&!(body instanceof FormData))headers.set('Content-Type','application/json')
+ const r=await fetch(this.url+path,{redirect:'error',headers,method:body?'POST':'GET',body:body instanceof FormData?body:JSON.stringify(body),signal:AbortSignal.timeout(30000)}).catch(()=>{throw Error('Cannot reach ComfyUI at '+this.url+'. Check the server, tunnel and COMFY_URL.')})
+ if(!r.ok)throw Error('ComfyUI '+path.split('?')[0]+' returned '+r.status+': '+(await r.text()).slice(0,500))
+ return r
+ }
+ async submit(j:Job,dir:string){
+ const graph=structuredClone(j.graph.graph)
+ const set=(mapping:string,value:string)=>{
+ const [node,key]=mapping.split('.')
+ const target=graph[node]?.inputs
+ if(!target||!Object.hasOwn(target,key)||typeof target[key]!=='string')throw Error('Expected string input at '+mapping)
+ target[key]=value
+ }
+ const shot=JSON.parse(j.input)
+ set(j.graph.prompt,j.reference?shot.videoPrompt:shot.prompt)
+ if(!Object.hasOwn(graph,j.graph.output))throw Error('Output node not found')
+ if(j.reference){
+ set(j.graph.reference,'')
+ const form=new FormData()
+ form.set('image',new Blob([new Uint8Array(readFileSync(join(dir,'media',j.reference)))]),j.reference)
+ const upload=z.object({name:z.string(),subfolder:z.string().optional()}).parse(await (await this.send('/upload/image',form)).json())
+ set(j.graph.reference,[upload.subfolder,upload.name].filter(Boolean).join('/'))
+ }
+ const result=await this.send('/prompt',{prompt:graph,client_id:j.id})
+ return z.object({prompt_id:z.string().min(1)}).parse(await result.json()).prompt_id
+ }
+ async poll(j:Job){
+ const raw=await (await this.send('/history/'+encodeURIComponent(j.remote))).json()
+ if(!Object.hasOwn(raw,j.remote))return
+ const item=history.parse(raw[j.remote])
+ if(item.status?.status_str==='error')throw new ExecutionFailure('ComfyUI execution failed. Inspect server history for '+j.remote)
+ const out=output.parse(item.outputs?.[j.graph.output])
+ const first=(out.videos||out.gifs||out.images)?.[0]
+ if(!first)throw Error('No supported output. Check the output node ID.')
+ const res=await this.send('/view?'+new URLSearchParams(first))
+ if(Number(res.headers.get('content-length'))>256000000)throw Error('Output exceeds 256 MB')
+ return Buffer.from(await res.arrayBuffer())
+ }
+}
+export type Work=Extract<Command,{op:'submit'|'refresh'|'cancel'}>
+export async function processJob(db:Store,api:Comfy,c:Work){
+ const p=db.current(c.project,c.head)
+ const story=p.stories.find(s=>s.id===(c.op==='submit'?c.story:p.jobs.find(j=>j.id===c.job)?.story))
+ const shot=story?.shots.find(s=>s.id===(c.op==='submit'?c.shot:p.jobs.find(j=>j.id===c.job)?.shot))
+ if(!story||!shot)throw Error('Select a saved shot')
+ const dir=db.dir(p.id)
+ if(c.op==='submit'){
+ const reference=c.workflow.reference?shot.takes.find(t=>t.id===shot.approvedTake)?.file:null
+ if(reference===undefined||reference&&isVideo(reference))throw Error('Approve a reference image first')
+ const key=hash(JSON.stringify([api.url,shot.id,inputs(shot),c.workflow,reference]))
+ if(p.jobs.some(j=>j.hash===key&&['submitting','queued','complete'].includes(j.status)))throw Error('Identical job already exists. Refresh it, reuse its take or change the workflow seed.')
+ const job:Job={id:crypto.randomUUID(),story:story.id,shot:shot.id,created:new Date().toISOString(),input:inputs(shot),graph:c.workflow,hash:key,endpoint:api.url,remote:'',status:'submitting',error:'',reference,output:null}
+ p.jobs.unshift(job)
+ const pending=db.commit(p,'Request generation: '+shot.scene)
+ try{job.remote=await api.submit(job,dir);job.status='queued'}catch(e){job.status='failed';job.error=String(e)}
+ db.current(p.id,pending.head)
+ return db.commit(p,'Generation '+job.status+': '+shot.scene)
+ }
+ const job=p.jobs.find(j=>j.id===c.job)!
+ if(job.endpoint!==api.url)throw Error('Reconnect to '+job.endpoint)
+ if(job.status!=='queued')throw Error('Job is not queued')
+ if(c.op==='cancel'){
+ const q=await (await api.send('/queue')).json()
+ if(!q.queue_pending?.some((row:unknown[])=>row[1]===job.remote))throw Error('Not pending. Refresh instead; running jobs are not interrupted.')
+ await api.send('/queue',{delete:[job.remote]});job.status='cancelled'
+ }else{
+ let data
+ try{data=await api.poll(job)}catch(e){
+ if(!(e instanceof ExecutionFailure))throw e
+ job.status='failed';job.error=e.message;db.current(p.id,c.head)
+ return db.commit(p,'Generation failed: '+shot.scene)
+ }
+ if(!data)return db.open(p.id)
+ job.output=register(dir,shot,data,'ComfyUI '+job.id,job.input).file
+ story.updated=new Date().toISOString();job.status='complete'
+ }
+ db.current(p.id,c.head)
+ return db.commit(p,'Generation '+job.status+': '+shot.scene)
+}

@@ -41,12 +41,13 @@ export class Store{
  mkdirSync(this.dir(key))
  this.git(key,'init','-b','main')
  writeFileSync(join(this.dir(key),'.git','info','exclude'),'\n/media/\n/cuts/\n',{flag:'a'})
- return this.commit({schema:2,id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
+ return this.commit({schema:2,jobs:[],id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
  }
  if(c.op==='open')return this.open(c.project)
  const p=this.current(c.project,c.head)
  if(c.op==='history')return this.git(p.id,'log','-100','--format=%H %s','--','project.json').split('\n')
  if(c.op==='inspect')return migrate(JSON.parse(this.git(p.id,'show',c.revision+':project.json')))
+ if(c.op==='cancel'||c.op==='refresh'||c.op==='submit')throw Error('Use job handler')
  if(c.op==='propose')throw Error('Use agent handler')
  if(c.op==='attach'||c.op==='compose'){
  const story=p.stories.find(s=>s.id===c.story)
@@ -59,6 +60,7 @@ export class Store{
  return this.commit(p,'Attach '+c.source+' to '+shot.scene)
  }
  if(c.op==='add'){p.stories.unshift(newStory(c.title));return this.commit(p,'Add story: '+c.title)}
+ if(c.op!=='save')throw Error('Unsupported command')
  const i=p.stories.findIndex(s=>s.id===c.story.id)
  if(i<0)throw Error('Unknown story')
  const old=p.stories[i]
