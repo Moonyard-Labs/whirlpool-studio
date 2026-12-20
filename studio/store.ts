@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {id,newStory,projectSchema,title,type Project,type Snapshot,type Command} from './model.ts'
+import {id,migrate,validateStory,newStory,projectSchema,title,type Project,type Snapshot,type Command} from './model.ts'
 
 export class Store{
  root:string
@@ -11,7 +11,7 @@ export class Store{
  return execFileSync('git',['-c','core.hooksPath=/dev/null','-c','commit.gpgSign=false','-c','user.name=Whirlpool Studio','-c','user.email=studio@localhost',...args],{cwd:this.dir(key),encoding:'utf8',stdio:'pipe'}).trim()
  }
  open(key:string):Snapshot{
- const project=projectSchema.parse(JSON.parse(readFileSync(join(this.dir(key),'project.json'),'utf8')))
+ const project=migrate(JSON.parse(readFileSync(join(this.dir(key),'project.json'),'utf8')))
  if(project.id!==key)throw Error('Project identity mismatch')
  return {project,head:this.git(key,'rev-parse','HEAD')}
  }
@@ -38,14 +38,21 @@ export class Store{
  const key=crypto.randomUUID()
  mkdirSync(this.dir(key))
  this.git(key,'init','-b','main')
- return this.commit({schema:1,id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
+ return this.commit({schema:2,id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
  }
  if(c.op==='open')return this.open(c.project)
  const p=this.current(c.project,c.head)
+ if(c.op==='history')return this.git(p.id,'log','-100','--format=%H %s','--','project.json').split('\n')
+ if(c.op==='inspect')return migrate(JSON.parse(this.git(p.id,'show',c.revision+':project.json')))
+ if(c.op==='propose')throw Error('Use agent handler')
  if(c.op==='add'){p.stories.unshift(newStory(c.title));return this.commit(p,'Add story: '+c.title)}
  const i=p.stories.findIndex(s=>s.id===c.story.id)
  if(i<0)throw Error('Unknown story')
+ const old=p.stories[i]
+ validateStory(c.story)
+ if(old.drafts.some(d=>d.id===old.approved&&!c.story.drafts.some(next=>next.id===d.id&&next.text===d.text)))throw Error('Fork an approved draft before editing')
+ if((old.approved!==c.story.approved||old.approved&&old.script!==c.story.script)&&(!c.approve||c.approve!==c.story.approved))throw Error('Explicit approval required')
  p.stories[i]={...c.story,updated:new Date().toISOString()}
- return this.commit(p,'Edit story: '+c.story.title)
+ return this.commit(p,(c.approve?'Approve script: ':'Edit story: ')+c.story.title)
  }
 }

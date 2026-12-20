@@ -2,6 +2,7 @@ import {createServer} from 'node:http'
 import {readFileSync,mkdirSync,rmSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
+import {propose} from './agent.ts'
 import {Store} from './store.ts'
 import {command} from './model.ts'
 const port=Number(process.env.PORT||4321),host='127.0.0.1:'+port
@@ -26,7 +27,7 @@ createServer(async(req,res)=>{
  let size=0
  for await(const part of req){if((size+=part.length)>4000000)throw Error('Request too large');parts.push(part)}
  const c=command.parse(JSON.parse(Buffer.concat(parts).toString()))
- const result=db.run(c)
+ const result=c.op==='propose'?await propose(c.ask,db.current(c.project,c.head)):db.run(c)
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result))
  }catch(e){const error=e instanceof Error?e.message:'Request failed';console.error(JSON.stringify({error}));res.writeHead(400);res.end(JSON.stringify({error}))}
 }).listen(port,'127.0.0.1',()=>console.log('Whirlpool Studio http://'+host))
