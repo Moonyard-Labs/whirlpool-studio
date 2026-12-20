@@ -1,67 +1,218 @@
-import {z} from 'zod'
-export const id=z.uuid(), title=z.string().trim().min(1).max(160)
-export const draft=z.strictObject({id,title,text:z.string().max(200000)})
-export const spec=z.strictObject({scene:title,narration:z.string(),duration:z.number().positive().max(86400),camera:z.string(),action:z.string(),lighting:z.string(),location:z.string(),characters:z.string(),prompt:z.string(),videoPrompt:z.string()})
-export const assetName=z.string().regex(/^[a-f0-9]{64}\.(png|jpg|webp|mp4|webm)$/)
-export const takeSchema=z.strictObject({id,file:assetName,source:title,created:z.string(),input:z.string()})
-export type Take=z.infer<typeof takeSchema>
-export const shotSchema=spec.extend({id,sceneId:id,takes:z.array(takeSchema).default([]),approvedTake:id.nullable().default(null)})
-export function inputs(s:Shot){return JSON.stringify(spec.parse(Object.fromEntries(Object.keys(spec.shape).map(k=>[k,s[k as keyof Shot]]))))}
-export function isVideo(file:string){return /\.(webm|mp4)$/.test(file)}
-export type Shot=z.infer<typeof shotSchema>
-export const storySchema=z.strictObject({
- id,title,series:z.string().max(160),premise:z.string().max(30000),duration:z.int().min(1).max(86400),
- updated:z.string(),script:z.string().max(200000),drafts:z.array(draft),approved:id.nullable(),shots:z.array(shotSchema)
-})
-export const workflow=z.strictObject({
- graph:z.record(z.string(),z.object({class_type:z.string(),inputs:z.record(z.string(),z.unknown())}).passthrough()),
- prompt:z.string().regex(/^[\w-]+\.[\w-]+$/),
- reference:z.union([z.literal(''),z.string().regex(/^[\w-]+\.[\w-]+$/)]),
- output:z.string().regex(/^[\w-]+$/)
-})
-export const jobSchema=z.strictObject({id,story:id,shot:id,created:z.string(),input:z.string(),graph:workflow,hash:z.string(),endpoint:z.string(),remote:z.string(),status:z.enum(['submitting','queued','failed','complete','cancelled']),error:z.string(),reference:assetName.nullable(),output:assetName.nullable()})
-export type Job=z.infer<typeof jobSchema>
-export const cutSchema=z.strictObject({id,story:id,source:z.string().max(300000),created:z.string()})
-export type CutRecord=z.infer<typeof cutSchema>
-export const timing=z.strictObject({field:z.enum(['start','end','sourceIn','volume','x','y','rotation','opacity']),value:z.number().min(-100000).max(100000)})
-export const projectSchema=z.strictObject({schema:z.literal(2),id,title,cuts:z.array(cutSchema).default([]),jobs:z.array(jobSchema).default([]),stories:z.array(storySchema)})
-export type Story=z.infer<typeof storySchema>
-export type Project=z.infer<typeof projectSchema>
-export type Snapshot={project:Project,head:string}
-export function newStory(name:string):Story{
- return {id:crypto.randomUUID(),title:title.parse(name),series:'',premise:'',duration:30,updated:new Date().toISOString(),script:'',drafts:[],approved:null,shots:[]}
+import { z } from 'zod';
+export const id = z.uuid(),
+  title = z.string().trim().min(1).max(160);
+export const draft = z.strictObject({ id, title, text: z.string().max(200000) });
+export const spec = z.strictObject({
+  scene: title,
+  narration: z.string(),
+  duration: z.number().positive().max(86400),
+  camera: z.string(),
+  action: z.string(),
+  lighting: z.string(),
+  location: z.string(),
+  characters: z.string(),
+  prompt: z.string(),
+  videoPrompt: z.string(),
+});
+export const assetName = z.string().regex(/^[a-f0-9]{64}\.(png|jpg|webp|mp4|webm)$/);
+export const takeSchema = z.strictObject({
+  id,
+  file: assetName,
+  source: title,
+  created: z.string(),
+  input: z.string(),
+});
+export type Take = z.infer<typeof takeSchema>;
+export const shotSchema = spec.extend({
+  id,
+  sceneId: id,
+  takes: z.array(takeSchema).default([]),
+  approvedTake: id.nullable().default(null),
+});
+export function inputs(s: Shot) {
+  return JSON.stringify(
+    spec.parse(Object.fromEntries(Object.keys(spec.shape).map((k) => [k, s[k as keyof Shot]]))),
+  );
 }
-export function migrate(value:unknown):Project{
- const old=z.object({schema:z.literal(1),id,title,stories:z.array(storySchema.omit({drafts:true,approved:true,shots:true}))}).safeParse(value)
- if(old.success)return {...old.data,schema:2,cuts:[],jobs:[],stories:old.data.stories.map(s=>({...newStory(s.title),...s}))}
- return projectSchema.parse(value)
+export function isVideo(file: string) {
+  return /\.(webm|mp4)$/.test(file);
 }
-export const ask=z.strictObject({mode:z.enum(['alternatives','breakdown','shot']),instruction:z.string().trim().min(1).max(4000),story:id,selected:id.nullable()})
-export type Ask=z.infer<typeof ask>
-export type Proposal={mode:'alternatives',drafts:Story['drafts']}|{mode:'breakdown',shots:Shot[]}|{mode:'shot',shot:Shot}
-export function validateStory(s:Story){
- for(const shot of s.shots)if(shot.approvedTake&&!shot.takes.some(t=>t.id===shot.approvedTake))throw Error('Missing take')
- const ids=[...s.shots,...s.drafts].map(d=>d.id)
- if(new Set(ids).size!==ids.length)throw Error('Duplicate identifier')
- if(s.approved&&s.drafts.find(d=>d.id===s.approved)?.text!==s.script)throw Error('Approved script mismatch')
+export type Shot = z.infer<typeof shotSchema>;
+export const storySchema = z.strictObject({
+  id,
+  title,
+  series: z.string().max(160),
+  premise: z.string().max(30000),
+  duration: z.int().min(1).max(86400),
+  updated: z.string(),
+  script: z.string().max(200000),
+  drafts: z.array(draft),
+  approved: id.nullable(),
+  shots: z.array(shotSchema),
+});
+export const workflow = z.strictObject({
+  graph: z.record(
+    z.string(),
+    z.object({ class_type: z.string(), inputs: z.record(z.string(), z.unknown()) }).passthrough(),
+  ),
+  prompt: z.string().regex(/^[\w-]+\.[\w-]+$/),
+  reference: z.union([z.literal(''), z.string().regex(/^[\w-]+\.[\w-]+$/)]),
+  output: z.string().regex(/^[\w-]+$/),
+});
+export const jobSchema = z.strictObject({
+  id,
+  story: id,
+  shot: id,
+  created: z.string(),
+  input: z.string(),
+  graph: workflow,
+  hash: z.string(),
+  endpoint: z.string(),
+  remote: z.string(),
+  status: z.enum(['submitting', 'queued', 'failed', 'complete', 'cancelled']),
+  error: z.string(),
+  reference: assetName.nullable(),
+  output: assetName.nullable(),
+});
+export type Job = z.infer<typeof jobSchema>;
+export const cutSchema = z.strictObject({
+  id,
+  story: id,
+  source: z.string().max(300000),
+  created: z.string(),
+});
+export type CutRecord = z.infer<typeof cutSchema>;
+export const timing = z.strictObject({
+  field: z.enum(['start', 'end', 'sourceIn', 'volume', 'x', 'y', 'rotation', 'opacity']),
+  value: z.number().min(-100000).max(100000),
+});
+export const projectSchema = z.strictObject({
+  schema: z.literal(2),
+  id,
+  title,
+  cuts: z.array(cutSchema).default([]),
+  jobs: z.array(jobSchema).default([]),
+  stories: z.array(storySchema),
+});
+export type Story = z.infer<typeof storySchema>;
+export type Project = z.infer<typeof projectSchema>;
+export type Snapshot = { project: Project; head: string };
+export function newStory(name: string): Story {
+  return {
+    id: crypto.randomUUID(),
+    title: title.parse(name),
+    series: '',
+    premise: '',
+    duration: 30,
+    updated: new Date().toISOString(),
+    script: '',
+    drafts: [],
+    approved: null,
+    shots: [],
+  };
 }
-export const base=z.object({project:id,head:z.string().regex(/^[0-9a-f]{40,64}$/)})
-export const command=z.discriminatedUnion('op',[
- z.object({op:z.literal('list')}),
- z.object({op:z.literal('create'),title}),
- z.object({op:z.literal('open'),project:id}),
- base.extend({op:z.literal('add'),title}),
- base.extend({op:z.literal('save'),story:storySchema,approve:id.optional()}),
- base.extend({op:z.literal('propose'),ask}),
- base.extend({op:z.literal('history')}),
- base.extend({op:z.literal('submit'),story:id,shot:id,workflow}),
- base.extend({op:z.enum(['refresh','cancel']),job:id}),
- base.extend({op:z.literal('attach'),story:id,shot:id,data:z.base64(),source:z.enum(['Import','Mock test card'])}),
- base.extend({op:z.literal('readCut'),cut:id}),
- base.extend({op:z.literal('recordCut'),cut:id,digest:z.string()}),
- base.extend({op:z.literal('suggestCut'),cut:id,digest:z.string(),shot:id,instruction:z.string().trim().min(1).max(4000)}),
- base.extend({op:z.literal('forkCut'),cut:id,digest:z.string(),shot:id,patch:timing}),
- base.extend({op:z.literal('compose'),story:id,width:z.int().min(16).max(8192),height:z.int().min(16).max(8192)}),
- base.extend({op:z.literal('inspect'),revision:base.shape.head})
-])
-export type Command=z.infer<typeof command>
+export function sampleStory() {
+  const story = newStory('Signal at dawn');
+  story.series = 'Coastal mysteries';
+  story.premise =
+    'A lighthouse keeper receives a distress signal from a ship that has not sailed in forty years.';
+  story.script =
+    'Before sunrise the light flashed three times. No ship was in sight. Then the old radio spoke my name.';
+  story.shots = [
+    'An unlit lighthouse at sea',
+    'Three flashes through fog',
+    'The keeper turns toward the radio',
+  ].map((action, i) =>
+    shotSchema.parse({
+      id: crypto.randomUUID(),
+      sceneId: crypto.randomUUID(),
+      scene: ['Watch', 'Signal', 'Reply'][i],
+      duration: 10,
+      action,
+      characters: 'Keeper',
+      location: 'Lighthouse',
+      camera: ['Wide', 'Low angle', 'Close-up'][i],
+      lighting: 'Pre-dawn',
+      narration: story.script.split('. ')[i],
+      prompt: action,
+      videoPrompt: 'Slow push in',
+    }),
+  );
+  return story;
+}
+export function migrate(value: unknown): Project {
+  const old = z
+    .object({
+      schema: z.literal(1),
+      id,
+      title,
+      stories: z.array(storySchema.omit({ drafts: true, approved: true, shots: true })),
+    })
+    .safeParse(value);
+  if (old.success)
+    return {
+      ...old.data,
+      schema: 2,
+      cuts: [],
+      jobs: [],
+      stories: old.data.stories.map((s) => ({ ...newStory(s.title), ...s })),
+    };
+  return projectSchema.parse(value);
+}
+export const ask = z.strictObject({
+  mode: z.enum(['alternatives', 'breakdown', 'shot']),
+  instruction: z.string().trim().min(1).max(4000),
+  story: id,
+  selected: id.nullable(),
+});
+export type Ask = z.infer<typeof ask>;
+export type Proposal =
+  | { mode: 'alternatives'; drafts: Story['drafts'] }
+  | { mode: 'breakdown'; shots: Shot[] }
+  | { mode: 'shot'; shot: Shot };
+export function validateStory(s: Story) {
+  for (const shot of s.shots)
+    if (shot.approvedTake && !shot.takes.some((t) => t.id === shot.approvedTake))
+      throw Error('Missing take');
+  const ids = [...s.shots, ...s.drafts].map((d) => d.id);
+  if (new Set(ids).size !== ids.length) throw Error('Duplicate identifier');
+  if (s.approved && s.drafts.find((d) => d.id === s.approved)?.text !== s.script)
+    throw Error('Approved script mismatch');
+}
+export const base = z.object({ project: id, head: z.string().regex(/^[0-9a-f]{40,64}$/) });
+export const command = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('list') }),
+  z.object({ op: z.literal('create'), title, sample: z.boolean().optional() }),
+  z.object({ op: z.literal('open'), project: id }),
+  base.extend({ op: z.literal('add'), title }),
+  base.extend({ op: z.literal('save'), story: storySchema, approve: id.optional() }),
+  base.extend({ op: z.literal('propose'), ask }),
+  base.extend({ op: z.literal('history') }),
+  base.extend({ op: z.literal('submit'), story: id, shot: id, workflow }),
+  base.extend({ op: z.enum(['refresh', 'cancel']), job: id }),
+  base.extend({
+    op: z.literal('attach'),
+    story: id,
+    shot: id,
+    data: z.base64(),
+    source: z.enum(['Import', 'Mock test card', 'Mock zoom clip']),
+  }),
+  base.extend({ op: z.literal('readCut'), cut: id }),
+  base.extend({ op: z.literal('recordCut'), cut: id, digest: z.string() }),
+  base.extend({
+    op: z.literal('suggestCut'),
+    cut: id,
+    digest: z.string(),
+    shot: id,
+    instruction: z.string().trim().min(1).max(4000),
+  }),
+  base.extend({ op: z.literal('forkCut'), cut: id, digest: z.string(), shot: id, patch: timing }),
+  base.extend({
+    op: z.literal('compose'),
+    story: id,
+    width: z.int().min(16).max(8192),
+    height: z.int().min(16).max(8192),
+  }),
+  base.extend({ op: z.literal('inspect'), revision: base.shape.head }),
+]);
+export type Command = z.infer<typeof command>;
