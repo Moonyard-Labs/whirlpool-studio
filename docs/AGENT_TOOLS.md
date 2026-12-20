@@ -1,0 +1,9 @@
+# Codex proposals
+
+Install the official Codex CLI, run codex login and check codex login status. Tested with 0.177.4. Save the story, open Codex, select a mode and describe the change. Review the response, Apply to draft or Reject. Save separately. Promoting an alternative requires confirmation. A breakdown appends shots, never replaces an existing board. Select a shot on Storyboard before requesting property changes.
+
+studio/agent.ts uses codex exec with stdin, an ephemeral directory, ignored user config, shell feature disabled, read-only sandbox, output schema and a final JSON file. No terminal scraping, user-specified executable, direct command invocation from model output or MCP write permission. This is not an offline model: the current story including drafts, shot and take metadata (or the active cut source for clip edits) is sent to the configured Codex service. Do not include secrets. Each request is independent, not a persistent conversational thread. The upstream packages/agent-chat host speaks app-server JSON-RPC but its desktop permissions are broader than needed here.
+
+The typed /api POST contract is studio/model.ts. The model returns proposals only: three alternatives, timed breakdown, selected-shot text patch, or one numeric clip property. The host validates with Zod, resolves IDs and checks the current revision. Edits and approvals share the same server save path for humans and proposals. Edit → Load rereads live TSX, Record desktop changes checkpoints it, Propose clip edit sends that source and selected ID. Apply in new cut uses the upstream writer on a fork and checks source digests. Review timing and playback: schema validation is not a guarantee of artistic quality or valid clip bounds.
+
+To add another agent, implement the structured proposal boundary and reuse parseProposal and the typed clip validator; do not expose server commands directly to a model.

@@ -1,3 +1,25 @@
+# Whirlpool Studio
+
+Local, browser-first writing, storyboard and production workspace built on the Diffusion Studio editor. This is a development slice, not the complete production suite. The graphical timeline and final export still require the upstream desktop app.
+
+With Node 24.12+ or 26, npm and Git:
+
+```sh
+npm ci
+npm run studio
+# open http://127.0.0.1:4321
+```
+
+Try **Try sample project** on an empty workspace. Choose the story, open Storyboard, add a mock test card, approve it and save. Generate a mock zoom clip, approve and save again. Edit → Build desktop composition creates an editable folder rather than replacing an existing project. No GPU or Codex account needed for this path.
+
+- [Setup, verification and recovery](docs/DEVELOPMENT.md)
+- [Project files](docs/PROJECT_SCHEMA.md) · [Codex](docs/AGENT_TOOLS.md) · [ComfyUI](docs/GENERATION_PIPELINES.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Upstream audit](docs/UPSTREAM_INTEGRATION.md) · [Plan](docs/IMPLEMENTATION_PLAN.md) · [Status](docs/PROGRESS.md)
+
+The original README below describes **upstream**, including its own downloads, services and branding. It does not document the Whirlpool server. See [MPL-2.0](LICENSE) and the brand exclusion below.
+
+<details><summary>Original Diffusion Studio README</summary>
+
 <p align="center">
   <a href="https://diffusion.studio">
     <img src="assets/banner.png" alt="Diffusion Studio" width="700" />
@@ -257,3 +279,5 @@ npm run test     # ensure tests are green
 [MPL-2.0](LICENSE)
 
 The brand assets in [apps/desktop/assets](apps/desktop/assets) are not covered by this license. Copyright (c) Diffusion Studio Inc. All rights reserved.
+
+</details>
