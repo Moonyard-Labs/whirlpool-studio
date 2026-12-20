@@ -1,0 +1,32 @@
+import {createServer} from 'node:http'
+import {readFileSync,mkdirSync,rmSync} from 'node:fs'
+import {homedir} from 'node:os'
+import {join} from 'node:path'
+import {Store} from './store.ts'
+import {command} from './model.ts'
+const port=Number(process.env.PORT||4321),host='127.0.0.1:'+port
+const db=new Store(process.env.WHIRLPOOL_HOME||join(homedir(),'Whirlpool'))
+const lock=join(db.root,'.studio-lock')
+mkdirSync(lock)
+process.on('exit',()=>rmSync(lock,{recursive:true,force:true}))
+for(const sig of ['SIGTERM','SIGINT'] as const)process.once(sig,()=>process.exit())
+createServer(async(req,res)=>{
+ res.setHeader('X-Content-Type-Options','nosniff')
+ res.setHeader('X-Frame-Options','DENY')
+ res.setHeader('Cache-Control','no-store')
+ const url=req.url||''
+ try{
+ if(req.headers.host!==host)throw Error('Use http://'+host)
+ if(req.method==='GET'&&(url==='/'||/^\/assets\/[\w.-]+\.(css|js)$/.test(url))){
+ res.setHeader('Content-Type',url==='/'?'text/html':url.endsWith('.css')?'text/css':'text/javascript')
+ res.end(readFileSync(join('node_modules/.whirlpool',url==='/'?'index.html':url)));return
+ }
+ if(req.method!=='POST'||url!=='/api'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
+ const parts:Buffer[]=[]
+ let size=0
+ for await(const part of req){if((size+=part.length)>4000000)throw Error('Request too large');parts.push(part)}
+ const c=command.parse(JSON.parse(Buffer.concat(parts).toString()))
+ const result=db.run(c)
+ res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result))
+ }catch(e){const error=e instanceof Error?e.message:'Request failed';console.error(JSON.stringify({error}));res.writeHead(400);res.end(JSON.stringify({error}))}
+}).listen(port,'127.0.0.1',()=>console.log('Whirlpool Studio http://'+host))
