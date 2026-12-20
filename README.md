@@ -12,6 +12,8 @@ Whirlpool Studio takes a story from premise to editable cut. Write and compare s
 
 ## Quick start
 
+The optional desktop editor companion is available in [GitHub beta releases](https://github.com/Moonyard-Labs/whirlpool-studio/releases) for Apple Silicon macOS and Windows x64. See [how desktop updates work](docs/RELEASING.md).
+
 You’ll need Git, npm, Node.js 24.12+ (tested on Node.js 26), and a Chromium-based browser.
 
 ```sh

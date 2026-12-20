@@ -5,8 +5,8 @@
 import { MakerDMG } from '@electron-forge/maker-dmg';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
-import { PublisherGithub } from '@electron-forge/publisher-github';
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFile } from 'node:fs';
+import { releaseDownloadUrl } from './src/release-feed';
 import { createRequire } from 'node:module';
 import { arch } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -18,21 +18,24 @@ const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package
 
 
 const sign = windowsSign();
+const notarize = !process.env.SKIP_SIGN && process.env.APPLE_ID && process.env.APPLE_PASSWORD && process.env.APPLE_TEAM_ID
+  ? { appleId: process.env.APPLE_ID, appleIdPassword: process.env.APPLE_PASSWORD, teamId: process.env.APPLE_TEAM_ID }
+  : undefined;
 
 const config: ForgeConfig = {
   packagerConfig: {
-    name: 'Diffusion Studio',
-    appBundleId: 'studio.diffusion.editor',
+    name: 'Whirlpool Studio',
+    appBundleId: 'com.moonyardlabs.whirlpool-studio',
     appCategoryType: 'public.app-category.video',
     appVersion: version,
     icon: './assets/icon',
     win32metadata: {
-      CompanyName: 'Diffusion Studio',
-      ProductName: 'Diffusion Studio',
-      FileDescription: 'Diffusion Studio',
+      CompanyName: 'Moonyard Labs',
+      ProductName: 'Whirlpool Studio',
+      FileDescription: 'Whirlpool Studio',
       'application-manifest': join(__dirname, 'assets', 'app.manifest'),
     },
-    protocols: [{ name: 'Diffusion Studio', schemes: ['diffusion'] }],
+    protocols: [{ name: 'Diffusion Studio integration', schemes: ['diffusion'] }],
     prune: false,
     ignore: (path) =>
       path !== '' &&
@@ -45,24 +48,25 @@ const config: ForgeConfig = {
     // Contents/Resources/{cli,runtime,docs}.
     extraResource: ['./cli', './runtime', './docs'],
     osxSign: process.env.SKIP_SIGN ? undefined : {},
-    osxNotarize:
-      process.env.APPLE_ID && process.env.APPLE_PASSWORD && process.env.APPLE_TEAM_ID
-        ? {
-          appleId: process.env.APPLE_ID,
-          appleIdPassword: process.env.APPLE_PASSWORD,
-          teamId: process.env.APPLE_TEAM_ID,
-        }
-        : undefined,
+    osxNotarize: notarize,
     windowsSign: sign,
+    afterCopy: [(buildPath, _version, platform, _arch, done) => {
+      // Set only on builds using the real release signing configuration.
+      if ((platform === 'darwin' && notarize) || (platform === 'win32' && sign)) {
+        writeFile(join(buildPath, 'dist', 'signed-updates'), '', done);
+      } else {
+        done();
+      }
+    }],
   },
   makers: [
-    new MakerZIP({}, ['darwin']),
+    new MakerZIP(notarize ? { macUpdateManifestBaseUrl: releaseDownloadUrl(version) } : {}, ['darwin']),
     new MakerSquirrel({
-      name: 'DiffusionStudio',
-      authors: 'Diffusion Studio',
-      description: 'The professional video editor built for agents',
-      exe: 'Diffusion Studio.exe',
-      setupExe: `Diffusion-Studio-${process.arch}-Setup.exe`,
+      name: 'WhirlpoolStudio',
+      authors: 'Moonyard Labs',
+      description: 'Whirlpool Studio desktop editor companion',
+      exe: 'Whirlpool Studio.exe',
+      setupExe: `Whirlpool-Studio-${process.arch}-Setup.exe`,
       setupIcon: './assets/icon.ico',
       loadingGif: './assets/install-spinner.gif',
       // Shown by Add/Remove Programs; Squirrel only takes a URL.
@@ -71,7 +75,7 @@ const config: ForgeConfig = {
       windowsSign: sign,
     }),
     new MakerDMG({
-      name: `Diffusion-Studio-${process.arch}`,
+      name: `Whirlpool-Studio-${process.arch}`,
       icon: './assets/icon.icns',
       // Dark, on-brand window; @2x sibling is picked up automatically for retina.
       background: './assets/dmg-background.png',
@@ -84,12 +88,6 @@ const config: ForgeConfig = {
         { x: 188, y: 217, type: 'file', path: opts.appPath },
         { x: 470, y: 217, type: 'link', path: '/Applications' },
       ],
-    }),
-  ],
-  publishers: [
-    new PublisherGithub({
-      repository: { owner: 'diffusionstudio', name: 'editor' },
-      draft: true,
     }),
   ],
   hooks: {

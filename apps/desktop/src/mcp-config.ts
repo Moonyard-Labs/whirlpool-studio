@@ -153,7 +153,7 @@ export function readServer(text: string | null, format: ConfigFormat): Registere
 // What a path to our proxy has in it: the app's name inside a macOS bundle
 // (or the translocated mount a quarantined bundle ran from), the Squirrel
 // package id in the Windows shim folder.
-const OUR_PATHS = ["Diffusion Studio", "/AppTranslocation/", "\\DiffusionStudio\\"];
+const OUR_PATHS = ["Whirlpool Studio", "\\WhirlpoolStudio\\", "Diffusion Studio", "/AppTranslocation/", "\\DiffusionStudio\\"];
 
 /**
  * Whether a stdio entry runs our proxy — from wherever the app was when the

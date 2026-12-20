@@ -7,8 +7,8 @@
 // point at the wrapper the app ships in its resources. What goes on PATH
 // (and, for `dapi.cmd`, into the agents' MCP configs) is a pair of shims in a
 // folder that never moves:
-//   %LOCALAPPDATA%\DiffusionStudio\bin\dapi.cmd
-//   %LOCALAPPDATA%\DiffusionStudio\bin\diffusion.cmd
+//   %LOCALAPPDATA%\WhirlpoolStudio\bin\dapi.cmd
+//   %LOCALAPPDATA%\WhirlpoolStudio\bin\diffusion.cmd
 // The app rewrites both on every packaged launch and from Squirrel's update
 // hook, so they always name the current executable. Installing the CLI is
 // then only a matter of putting that folder on the user's PATH, which needs
@@ -27,7 +27,7 @@ import { writeFileAtomic } from "./atomic";
 /** The folder that holds the shim: the one entry we add to PATH. */
 export function shimDir(env: NodeJS.ProcessEnv = process.env): string {
   const local = env.LOCALAPPDATA || win32.join(homedir(), "AppData", "Local");
-  return win32.join(local, "DiffusionStudio", "bin");
+  return win32.join(local, "WhirlpoolStudio", "bin");
 }
 
 export function shimPath(env: NodeJS.ProcessEnv = process.env): string {

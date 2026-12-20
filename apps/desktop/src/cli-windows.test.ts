@@ -11,8 +11,8 @@ import { describe, expect, it } from "vitest";
 import { pathHas, pathWith, pathWithout, shimContent, shimDir, shimPath, stagedScript } from "./cli-windows";
 
 const local = "C:\\Users\\me\\AppData\\Local";
-const exe = `${local}\\DiffusionStudio\\app-1.2.0\\Diffusion Studio.exe`;
-const dir = `${local}\\DiffusionStudio\\bin`;
+const exe = `${local}\\WhirlpoolStudio\\app-1.2.0\\Whirlpool Studio.exe`;
+const dir = `${local}\\WhirlpoolStudio\\bin`;
 
 describe("shim", () => {
   it("lives outside the versioned app folder", () => {
@@ -21,7 +21,7 @@ describe("shim", () => {
   });
 
   it("runs the staged CLI on the app's executable in Node mode", () => {
-    expect(stagedScript(exe)).toBe(`${local}\\DiffusionStudio\\app-1.2.0\\resources\\cli\\dapi.js`);
+    expect(stagedScript(exe)).toBe(`${local}\\WhirlpoolStudio\\app-1.2.0\\resources\\cli\\dapi.js`);
     expect(shimContent(exe).split("\r\n")).toEqual([
       "@echo off",
       "setlocal",

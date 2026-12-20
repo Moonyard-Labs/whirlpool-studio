@@ -1,39 +1,54 @@
-name: Release
+name: Whirlpool Beta Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-release-${{ github.ref }}
+
+env:
+  SKIP_SIGN: '1'
+  SIGN_RELEASE: ${{ vars.WHIRLPOOL_SIGN_RELEASES }}
 
 jobs:
-  publish-macos:
-    runs-on: macos-latest
-    permissions:
-      contents: write
+  validate:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: npm
-
+          node-version: 24
       - name: Check versions match tag
         run: |
           TAG="${GITHUB_REF_NAME#v}"
+          [[ "$TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           for PKG in package.json apps/desktop/package.json apps/cli/package.json apps/web/package.json; do
             V="$(node -p "require('./$PKG').version")"
-            if [ "$V" != "$TAG" ]; then
-              echo "Version mismatch in $PKG: $V, tag is $TAG"
+            if [[ "$V" != "$TAG" ]]; then
+              echo "Version mismatch in $PKG: $V, tag is $TAG" >&2
               exit 1
             fi
           done
 
+  build-macos:
+    needs: validate
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: git config --global url.https://github.com/.insteadOf ssh://git@github.com/
       - run: npm ci
+      - run: cp apps/web/.env.example apps/web/.env
 
-      - name: Provide client env for web build
-        run: cp apps/web/.env.example apps/web/.env
-
-      - name: Import signing certificate
+      - name: Import Apple Developer ID certificate
+        if: vars.WHIRLPOOL_SIGN_RELEASES == 'true'
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
@@ -42,73 +57,68 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-          echo "$MACOS_CERT_P12" | base64 --decode > cert.p12
+          echo "${MACOS_CERT_P12:?missing}" | base64 --decode > cert.p12
           security import cert.p12 -k build.keychain -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
           rm cert.p12
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
 
-      - name: Build, notarize, and publish draft release
+      - name: Make macOS installer
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: npm run publish --workspace=@diffusionstudio/desktop
+        run: |
+          if [[ "$SIGN_RELEASE" == true ]]; then
+            : "${APPLE_ID:?missing}" "${APPLE_PASSWORD:?missing}" "${APPLE_TEAM_ID:?missing}"
+            unset SKIP_SIGN
+          fi
+          npm run make
+          mkdir release-assets
+          cp apps/desktop/out/make/Whirlpool-Studio-arm64.dmg release-assets/
+          if [[ "$SIGN_RELEASE" == true ]]; then
+            ZIP="Whirlpool-Studio-darwin-arm64-${GITHUB_REF_NAME#v}.zip"
+            cp apps/desktop/out/make/zip/darwin/arm64/*.zip "release-assets/$ZIP"
+            URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ZIP"
+            jq --arg url "$URL" '.releases |= map(select(.version == $ARGS.positional[0]) | .updateTo.url = $url)' \
+              --args "${GITHUB_REF_NAME#v}" < apps/desktop/out/make/zip/darwin/arm64/RELEASES.json > release-assets/RELEASES.json
+            jq -e '.releases | length == 1' release-assets/RELEASES.json
+          fi
 
-  # Signed with Azure Artifact Signing; apps/desktop/WINDOWS.md (stage 5) has
-  # the account setup and the secrets and variables this job expects. Runs
-  # after the macOS job so both append their assets to the one draft release
-  # instead of racing to create it. Squirrel's RELEASES file and the nupkg
-  # land next to the setup exe; the updater needs all three.
-  publish-windows:
-    needs: publish-macos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: release-assets/*
+          if-no-files-found: error
+
+  build-windows:
+    needs: validate
     runs-on: windows-latest
-    # The environment name is the subject of the OIDC token that Azure's
-    # federated credential for this repository is bound to.
+    # Azure's federated credential, when configured, is bound to this environment.
     environment: release
     permissions:
-      contents: write
-      id-token: write # OIDC sign-in to Azure, no client secret
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
-
-      - name: Check versions match tag
-        shell: bash
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          for PKG in package.json apps/desktop/package.json apps/cli/package.json apps/web/package.json; do
-            V="$(node -p "require('./$PKG').version")"
-            if [ "$V" != "$TAG" ]; then
-              echo "Version mismatch in $PKG: $V, tag is $TAG"
-              exit 1
-            fi
-          done
-
+      - run: git config --global url.https://github.com/.insteadOf ssh://git@github.com/
       - run: npm ci
-
-      - name: Provide client env for web build
-        shell: bash
+      - shell: bash
         run: cp apps/web/.env.example apps/web/.env
 
       - name: Sign in to Azure
+        if: vars.WHIRLPOOL_SIGN_RELEASES == 'true'
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # signtool.exe from the newest Windows SDK on the runner (the dlib needs
-      # 10.0.2261.755 or later), the Artifact Signing dlib from NuGet, and a
-      # metadata file naming the account. forge.config.ts reads the three
-      # paths from the environment. Authentication goes through the Azure CLI
-      # session from the step above; every other credential source is
-      # excluded so a misconfiguration fails fast instead of timing out.
-      - name: Set up Artifact Signing
+      - name: Set up Azure Artifact Signing
+        if: vars.WHIRLPOOL_SIGN_RELEASES == 'true'
         shell: pwsh
         env:
           ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
@@ -117,18 +127,15 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           foreach ($name in "ENDPOINT", "ACCOUNT", "PROFILE") {
-            if (-not (Get-Item "env:$name").Value) { throw "Repository variable ARTIFACT_SIGNING_$name is not set" }
+            if (-not (Get-Item "env:$name").Value) { throw "Variable ARTIFACT_SIGNING_$name is not set" }
           }
-
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.0.*\x64\signtool.exe" |
             Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
           if (-not $signtool) { throw "signtool.exe not found in the Windows SDK" }
-
           $dir = Join-Path $env:RUNNER_TEMP "artifact-signing"
           nuget install Microsoft.ArtifactSigning.Client -ExcludeVersion -OutputDirectory $dir
           $dlib = Join-Path $dir "Microsoft.ArtifactSigning.Client\bin\x64\Azure.CodeSigning.Dlib.dll"
           if (-not (Test-Path $dlib)) { throw "Artifact Signing dlib not found at $dlib" }
-
           $metadata = Join-Path $dir "metadata.json"
           @{
             Endpoint = $env:ENDPOINT
@@ -136,24 +143,67 @@ jobs:
             CertificateProfileName = $env:PROFILE
             CorrelationId = "$env:GITHUB_REPOSITORY $env:GITHUB_REF_NAME"
             ExcludeCredentials = @(
-              "EnvironmentCredential",
-              "WorkloadIdentityCredential",
-              "ManagedIdentityCredential",
-              "SharedTokenCacheCredential",
-              "VisualStudioCredential",
-              "VisualStudioCodeCredential",
-              "AzurePowerShellCredential",
-              "AzureDeveloperCliCredential",
-              "InteractiveBrowserCredential"
+              "EnvironmentCredential", "WorkloadIdentityCredential", "ManagedIdentityCredential",
+              "SharedTokenCacheCredential", "VisualStudioCredential", "VisualStudioCodeCredential",
+              "AzurePowerShellCredential", "AzureDeveloperCliCredential", "InteractiveBrowserCredential"
             )
           } | ConvertTo-Json | Set-Content -Path $metadata -Encoding utf8
-
           "WINDOWS_SIGNTOOL_PATH=$($signtool.FullName)" >> $env:GITHUB_ENV
           "WINDOWS_SIGN_DLIB=$dlib" >> $env:GITHUB_ENV
           "WINDOWS_SIGN_METADATA=$metadata" >> $env:GITHUB_ENV
 
-      - name: Build, sign, and publish draft release
+      - name: Make Windows installer
         shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run publish --workspace=@diffusionstudio/desktop
+        run: |
+          if [[ "$SIGN_RELEASE" == true ]]; then unset SKIP_SIGN; fi
+          npm run make
+          mkdir release-assets
+          OUT=apps/desktop/out/make/squirrel.windows/x64
+          cp "$OUT/Whirlpool-Studio-x64-Setup.exe" release-assets/
+          if [[ "$SIGN_RELEASE" == true ]]; then
+            cp "$OUT/RELEASES" "$OUT/"*-full.nupkg release-assets/
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: release-assets/*
+          if-no-files-found: error
+
+  publish:
+    if: github.repository == 'Moonyard-Labs/whirlpool-studio'
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish beta
+        run: |
+          test -s release-assets/Whirlpool-Studio-arm64.dmg
+          test -s release-assets/Whirlpool-Studio-x64-Setup.exe
+          if [[ "$SIGN_RELEASE" == true ]]; then
+            test -s release-assets/RELEASES.json
+            test -s release-assets/Whirlpool-Studio-darwin-arm64-"${TAG#v}".zip
+            test -s release-assets/RELEASES
+            test -s release-assets/WhirlpoolStudio-"${TAG#v}"-full.nupkg
+          fi
+          if gh release view "$TAG" --json isDraft --jq .isDraft | grep -qx false; then
+            echo "Release $TAG already published; refusing to replace it" >&2
+            exit 1
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            NOTES=docs/releases/${TAG}.md
+            [[ -f "$NOTES" ]] || NOTES=docs/releases/beta.md
+            gh release create "$TAG" --verify-tag --prerelease --draft --title "Whirlpool Studio ${TAG#v} Beta" --notes-file "$NOTES"
+          fi
+          gh release upload "$TAG" release-assets/* --clobber
+          gh release edit "$TAG" --draft=false --prerelease --latest=false

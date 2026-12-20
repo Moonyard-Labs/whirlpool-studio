@@ -7,7 +7,7 @@ on:
 
 jobs:
   bump-cask:
-    if: ${{ !github.event.release.prerelease }}
+    if: ${{ github.repository == 'diffusionstudio/editor' && !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
       - name: Compute version and checksum

@@ -8,8 +8,7 @@ import { existsSync } from "node:fs";
 import { mkdir, open, rename, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
-import type { IUpdateInfo } from "update-electron-app";
-import { makeUserNotifier, updateElectronApp } from "update-electron-app";
+import { startUpdates } from "./updates";
 import { tempPathFor } from "./atomic";
 import { DapiServer } from "./dapi/server";
 import { agentChatEndpoint, configureAgentChat, deleteProjectChats, stopAgentChat } from "./agent-chat";
@@ -77,7 +76,7 @@ const WINDOWS_OVERLAY_COLORS = {
 // checks for updates on a launch that is about to end.
 const squirrelLaunch = handleSquirrelEvent();
 
-app.setName("Diffusion Studio");
+app.setName("Whirlpool Studio");
 app.commandLine.appendSwitch("enable-blink-features", "CanvasDrawElement");
 app.commandLine.appendSwitch("enable-features", "SharedArrayBuffer");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
@@ -112,28 +111,8 @@ function setColorMode(mode: "dark" | "light") {
   mainWindow.setTitleBarOverlay({ ...WINDOWS_OVERLAY_COLORS[mode], height: WINDOWS_OVERLAY_HEIGHT });
 }
 
-// A downloaded update is offered while the user has the window out; one that
-// lands while the app runs in the background waits for the next show, since
-// the app rarely quits on its own to apply it.
-const notifyUser = makeUserNotifier();
-let pendingUpdate: IUpdateInfo | null = null;
-
-function offerUpdate() {
-  if (!pendingUpdate || !windows.visible()) return;
-  const info = pendingUpdate;
-  pendingUpdate = null;
-  notifyUser(info);
-}
-
-if (app.isPackaged && !squirrelLaunch) {
-  updateElectronApp({
-    repo: "diffusionstudio/editor",
-    onNotifyUser: function (info) {
-      pendingUpdate = info;
-      offerUpdate();
-    },
-  });
-}
+// Defer update prompts until the window is visible.
+let offerUpdate: (() => void) | undefined;
 
 const openWrites = new Map<string, { handle: FileHandle; path: string; temp: string; reserved: boolean }>();
 
@@ -145,7 +124,7 @@ const windows = new WindowHost({
   idleMs: WINDOW_IDLE_MS,
   onChange: () => {
     tray.refresh();
-    offerUpdate();
+    offerUpdate?.();
   },
 });
 
@@ -519,6 +498,7 @@ if (squirrelLaunch) {
     }
 
     setupAppMenu();
+    offerUpdate = startUpdates(() => windows.visible());
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(true));
     session.defaultSession.setPermissionCheckHandler(() => true);
     session.defaultSession.setDevicePermissionHandler(() => true);
