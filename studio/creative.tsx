@@ -1,4 +1,5 @@
 import {createSignal,Index,For,Show} from 'solid-js'
+import {Takes} from './review.tsx'
 import type {Ask,Proposal,Story,Shot,Snapshot,Command} from './model.ts'
 
 export type Context={
@@ -40,11 +41,11 @@ export function Versions(c:Context&{approve:(id:string)=>void}){
  }}</Index></section></>
 }
 export function Board(c:Context){
- return <><button onClick={()=>{const id=crypto.randomUUID();c.edit({shots:[...c.story().shots,{id,sceneId:crypto.randomUUID(),scene:'Scene '+(c.story().shots.length+1),narration:'',duration:5,camera:'',action:'',lighting:'',location:'',characters:'',prompt:'',videoPrompt:''}]});c.pick(id)}}>＋ Add shot</button>
+ return <><button onClick={()=>{const id=crypto.randomUUID();c.edit({shots:[...c.story().shots,{id,takes:[],approvedTake:null,sceneId:crypto.randomUUID(),scene:'Scene '+(c.story().shots.length+1),narration:'',duration:5,camera:'',action:'',lighting:'',location:'',characters:'',prompt:'',videoPrompt:''}]});c.pick(id)}}>＋ Add shot</button>
  <section><Index each={c.story().shots}>{(s,i)=><button class="card" classList={{active:c.selected()===s().id}} onClick={()=>c.pick(s().id)}><small>Shot {i+1} · {s().duration}s</small>{s().scene} · {s().action}</button>}</Index></section>
  <Show when={c.story().shots.find(s=>s.id===c.selected())}>{shot=>
  <article><h2>Shot details</h2><section>
  <For each={['scene','camera','lighting','location','characters','action','narration','prompt','videoPrompt'] as const}>{field=><label>{field}<input value={shot()[field]} onInput={e=>patchShot(c,{[field]:e.currentTarget.value})}/></label>}</For>
  <label>Seconds<input type="number" value={shot().duration} onInput={e=>patchShot(c,{duration:+e.currentTarget.value})}/></label></section>
- </article>}</Show></>
+ <Takes {...c} shot={shot()} choose={approvedTake=>patchShot(c,{approvedTake})}/></article>}</Show></>
 }

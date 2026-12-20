@@ -16,7 +16,7 @@ export function parseProposal(ask:Ask,p:Project,raw:unknown):Proposal{
  const scenes=new Map<string,string>()
  return {mode,shots:breakdown.parse(raw).shots.map(s=>{
  if(!scenes.has(s.scene))scenes.set(s.scene,uuid())
- return {...s,id:uuid(),sceneId:scenes.get(s.scene)!}
+ return {...s,takes:[],approvedTake:null,id:uuid(),sceneId:scenes.get(s.scene)!}
  })}
  }
  const original=p.stories.find(s=>s.id===ask.story)?.shots.find(s=>s.id===ask.selected)

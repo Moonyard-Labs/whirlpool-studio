@@ -1,3 +1,5 @@
+import {compose,register} from './media.ts'
+import {isDeepStrictEqual} from 'node:util'
 import {execFileSync} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -8,7 +10,7 @@ export class Store{
  constructor(root:string){this.root=root;mkdirSync(root,{recursive:true,mode:0o700})}
  dir(key:string){return join(this.root,id.parse(key))}
  git(key:string,...args:string[]){
- return execFileSync('git',['-c','core.hooksPath=/dev/null','-c','commit.gpgSign=false','-c','user.name=Whirlpool Studio','-c','user.email=studio@localhost',...args],{cwd:this.dir(key),encoding:'utf8',stdio:'pipe'}).trim()
+ return execFileSync('git',['-c','core.hooksPath=/dev/null','-c','commit.gpgSign=false','-c','user.name=Whirlpool Studio','-c','user.email=studio@localhost',...args],{cwd:this.dir(key),encoding:'utf8',stdio:'pipe',maxBuffer:32000000}).trim()
  }
  open(key:string):Snapshot{
  const project=migrate(JSON.parse(readFileSync(join(this.dir(key),'project.json'),'utf8')))
@@ -38,6 +40,7 @@ export class Store{
  const key=crypto.randomUUID()
  mkdirSync(this.dir(key))
  this.git(key,'init','-b','main')
+ writeFileSync(join(this.dir(key),'.git','info','exclude'),'\n/media/\n/cuts/\n',{flag:'a'})
  return this.commit({schema:2,id:key,title:title.parse(c.title),stories:[]},'Create '+c.title,true)
  }
  if(c.op==='open')return this.open(c.project)
@@ -45,11 +48,22 @@ export class Store{
  if(c.op==='history')return this.git(p.id,'log','-100','--format=%H %s','--','project.json').split('\n')
  if(c.op==='inspect')return migrate(JSON.parse(this.git(p.id,'show',c.revision+':project.json')))
  if(c.op==='propose')throw Error('Use agent handler')
+ if(c.op==='attach'||c.op==='compose'){
+ const story=p.stories.find(s=>s.id===c.story)
+ if(!story)throw Error('Story not found')
+ if(c.op==='compose')return compose(this.dir(p.id),story,c.width,c.height)
+ const shot=story.shots.find(s=>s.id===c.shot)
+ if(!shot)throw Error('Shot not found')
+ register(this.dir(p.id),shot,Buffer.from(c.data,'base64'),c.source)
+ story.updated=new Date().toISOString()
+ return this.commit(p,'Attach '+c.source+' to '+shot.scene)
+ }
  if(c.op==='add'){p.stories.unshift(newStory(c.title));return this.commit(p,'Add story: '+c.title)}
  const i=p.stories.findIndex(s=>s.id===c.story.id)
  if(i<0)throw Error('Unknown story')
  const old=p.stories[i]
  validateStory(c.story)
+ if(old.shots.some(s=>!c.story.shots.some(next=>next.id===s.id))||c.story.shots.some(s=>!isDeepStrictEqual(s.takes,old.shots.find(prev=>prev.id===s.id)?.takes||[])))throw Error('Keep registered shots and takes intact')
  if(old.drafts.some(d=>d.id===old.approved&&!c.story.drafts.some(next=>next.id===d.id&&next.text===d.text)))throw Error('Fork an approved draft before editing')
  if((old.approved!==c.story.approved||old.approved&&old.script!==c.story.script)&&(!c.approve||c.approve!==c.story.approved))throw Error('Explicit approval required')
  p.stories[i]={...c.story,updated:new Date().toISOString()}

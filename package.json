@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "npm run dev:desktop",
     "studio": "vite build --config studio/vite.config.ts && node studio/server.ts",
-    "studio:check": "tsc -p studio && node --test studio/*.test.ts",
+    "studio:check": "tsc -p studio && node --test studio/*.test.ts && vitest run studio/cut.spec.ts",
     "dev:web_v1": "npm run dev --workspace=@diffusionstudio/web",
     "dev:desktop": "node scripts/dev-desktop.mjs",
     "build": "npm run build --workspace=@diffusionstudio/web",

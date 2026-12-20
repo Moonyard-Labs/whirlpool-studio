@@ -2,7 +2,12 @@ import {z} from 'zod'
 export const id=z.uuid(), title=z.string().trim().min(1).max(160)
 export const draft=z.strictObject({id,title,text:z.string().max(200000)})
 export const spec=z.strictObject({scene:title,narration:z.string(),duration:z.number().positive().max(86400),camera:z.string(),action:z.string(),lighting:z.string(),location:z.string(),characters:z.string(),prompt:z.string(),videoPrompt:z.string()})
-export const shotSchema=spec.extend({id,sceneId:id})
+export const assetName=z.string().regex(/^[a-f0-9]{64}\.(png|jpg|webp|mp4|webm)$/)
+export const takeSchema=z.strictObject({id,file:assetName,source:title,created:z.string(),input:z.string()})
+export type Take=z.infer<typeof takeSchema>
+export const shotSchema=spec.extend({id,sceneId:id,takes:z.array(takeSchema).default([]),approvedTake:id.nullable().default(null)})
+export function inputs(s:Shot){return JSON.stringify(spec.parse(Object.fromEntries(Object.keys(spec.shape).map(k=>[k,s[k as keyof Shot]]))))}
+export function isVideo(file:string){return /\.(webm|mp4)$/.test(file)}
 export type Shot=z.infer<typeof shotSchema>
 export const storySchema=z.strictObject({
  id,title,series:z.string().max(160),premise:z.string().max(30000),duration:z.int().min(1).max(86400),
@@ -24,6 +29,7 @@ export const ask=z.strictObject({mode:z.enum(['alternatives','breakdown','shot']
 export type Ask=z.infer<typeof ask>
 export type Proposal={mode:'alternatives',drafts:Story['drafts']}|{mode:'breakdown',shots:Shot[]}|{mode:'shot',shot:Shot}
 export function validateStory(s:Story){
+ for(const shot of s.shots)if(shot.approvedTake&&!shot.takes.some(t=>t.id===shot.approvedTake))throw Error('Missing take')
  const ids=[...s.shots,...s.drafts].map(d=>d.id)
  if(new Set(ids).size!==ids.length)throw Error('Duplicate identifier')
  if(s.approved&&s.drafts.find(d=>d.id===s.approved)?.text!==s.script)throw Error('Approved script mismatch')
@@ -37,6 +43,8 @@ export const command=z.discriminatedUnion('op',[
  base.extend({op:z.literal('save'),story:storySchema,approve:id.optional()}),
  base.extend({op:z.literal('propose'),ask}),
  base.extend({op:z.literal('history')}),
+ base.extend({op:z.literal('attach'),story:id,shot:id,data:z.base64(),source:z.enum(['Import','Mock test card'])}),
+ base.extend({op:z.literal('compose'),story:id,width:z.int().min(16).max(8192),height:z.int().min(16).max(8192)}),
  base.extend({op:z.literal('inspect'),revision:base.shape.head})
 ])
 export type Command=z.infer<typeof command>
