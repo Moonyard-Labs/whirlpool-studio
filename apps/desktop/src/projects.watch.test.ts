@@ -8,7 +8,7 @@
 
 import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, open, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MAIN_CHANNELS, MAIN_WIRE } from "./main-channels";
@@ -65,6 +65,12 @@ afterEach(async () => {
 });
 
 describe("watchProject", () => {
+  it("reports a real child named after its project folder", async () => {
+    const name = basename(dir);
+    await writeFile(join(dir, name), "child", "utf8");
+    await waitFor(name);
+  });
+
   it("reports a file someone else writes", async () => {
     await writeFile(join(dir, "index.tsx"), "export const stage = 1;\n", "utf8");
     await waitFor("index.tsx");

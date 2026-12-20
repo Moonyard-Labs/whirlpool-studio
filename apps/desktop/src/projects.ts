@@ -5,7 +5,7 @@
 import { app, dialog, shell, type BrowserWindow } from "electron";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { watch, type FSWatcher } from "node:fs";
+import { existsSync, watch, type FSWatcher } from "node:fs";
 import { cp, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -1401,6 +1401,13 @@ export function watchProject(window: BrowserWindow | null, dir: string): void {
   // holding the older of two contents — and with it a change that would then
   // never be reported.
   let queue: Promise<void> = Promise.resolve();
+
+  // macOS may echo the watched directory's own basename. Seed the absent
+  // child so an echo is a no-op, without hiding a real same-named file.
+  if (process.platform === "darwin") {
+    const child = join(dir, basename(dir));
+    if (!existsSync(child)) known.set(child, ABSENT);
+  }
 
   const watcher = watch(dir, { recursive: true }, (_event, filename) => {
     if (!filename) return;
