@@ -87,8 +87,8 @@ export function LoginPage() {
       </Show>
       <Show when={!window.desktop}>
         <div class="flex items-center gap-1 p-4">
-          <Icon name="diffusion-logo" />
-          <span class="text-sm font-450 text-foreground">Diffusion Studio</span>
+          <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="" class="size-[25px] shrink-0" />
+          <span class="text-sm font-450 text-foreground">Whirlpool Studio</span>
         </div>
       </Show>
 

@@ -83,7 +83,7 @@ export function ProjectMenu() {
           type="button"
           class="flex items-center gap-0 h-7 rounded-md text-muted-foreground outline-none focus-ring hover:text-foreground data-expanded:text-foreground"
         >
-          <Icon name="diffusion-logo" />
+          <img src={`${import.meta.env.BASE_URL}mark.svg`} alt="Whirlpool Studio" class="size-[25px] shrink-0" />
           <div class="flex items-center justify-center overflow-clip h-6 w-4">
             <Icon name="chevron-down" />
           </div>

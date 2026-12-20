@@ -129,7 +129,7 @@ function Studio() {
     <fieldset disabled={busy()}>
       <aside>
         <strong>
-          <b>◉</b> Whirlpool Studio
+          <span class="studio-mark" aria-hidden="true" /> Whirlpool Studio
         </strong>
         <label>
           Project

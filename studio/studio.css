@@ -71,9 +71,12 @@ strong {
   font-size: 18px;
   letter-spacing: -0.5px;
 }
-b {
-  color: #8be5cf;
-  font-size: 24px;
+.studio-mark {
+  display: inline-block;
+  width: 32px;
+  height: 32px;
+  background: center / contain no-repeat url('../apps/web/public/mark.svg?inline');
+  margin-right: 4px;
   vertical-align: middle;
 }
 main {

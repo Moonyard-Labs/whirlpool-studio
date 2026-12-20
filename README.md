@@ -1,4 +1,8 @@
-# Whirlpool Studio
+<p align="center">
+  <img src="apps/web/public/mark.svg" width="132" height="132" alt="Whirlpool Studio logo" />
+</p>
+
+<h1 align="center">Whirlpool Studio</h1>
 
 Local, browser-first writing, storyboard and production workspace built on the Diffusion Studio editor. This is a development slice, not the complete production suite. The graphical timeline and final export still require the upstream desktop app.
 
@@ -19,12 +23,6 @@ Try **Try sample project** on an empty workspace. Choose the story, open Storybo
 The original README below describes **upstream**, including its own downloads, services and branding. It does not document the Whirlpool server. See [MPL-2.0](LICENSE) and the brand exclusion below.
 
 <details><summary>Original Diffusion Studio README</summary>
-
-<p align="center">
-  <a href="https://diffusion.studio">
-    <img src="assets/banner.png" alt="Diffusion Studio" width="700" />
-  </a>
-</p>
 
 <p align="center">Turn your agent into a professional video editor</p>
 

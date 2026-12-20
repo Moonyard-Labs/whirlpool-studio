@@ -66,7 +66,7 @@ const config: ForgeConfig = {
       setupIcon: './assets/icon.ico',
       loadingGif: './assets/install-spinner.gif',
       // Shown by Add/Remove Programs; Squirrel only takes a URL.
-      iconUrl: 'https://raw.githubusercontent.com/diffusionstudio/editor/main/apps/desktop/assets/icon.ico',
+      iconUrl: 'https://raw.githubusercontent.com/Moonyard-Labs/whirlpool-studio/main/apps/desktop/assets/icon.ico',
       noMsi: true,
       windowsSign: sign,
     }),
