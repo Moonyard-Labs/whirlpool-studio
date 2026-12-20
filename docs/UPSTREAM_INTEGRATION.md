@@ -1,5 +1,7 @@
 # Editor audit
-Source: https://github.com/diffusionstudio/editor af570c164a5d0ee961040feb1f8d1d40617c291d (0.216.0). Remote upstream, branch whirlpool/dev. README contains contribution guidance. Preserve MPL-2.0 notices, distribute covered source including modifications, provide license and source access with binaries. No trademark grant; apps/desktop/assets expressly excluded. Do not ship that branding.
+Source: https://github.com/diffusionstudio/editor af570c164a5d0ee961040feb1f8d1d40617c291d (0.216.0). Preserve MPL-2.0 notices, distribute covered source including modifications, and provide license and source access with binaries. No trademark grant. Do not ship the original editor branding.
+
+Original editor brand asset notice (applies to the inherited brand assets, not the Whirlpool replacements): The brand assets in `apps/desktop/assets` are not covered by this license. Copyright (c) Diffusion Studio Inc. All rights reserved.
 
 npm workspaces; patch-package postinstall; apps/web Vite/Solid, desktop Electron hosts builds and filesystem IPC. apps/web/src/pages/project.tsx joins project, engine, timeline and export providers. engine/timeline and components/timeline operate on runtime Koota entities (koota-solid bindings); projects/edits.ts debounces source changes to the desktop host. Folder entry index.tsx uses packages/jsx vocabulary; reconciler mounts compiled Solid elements into runtime. assets resolves/probes and hashes sources for assets.yml. encoder uses mediabunny. packages/sam2 handles segmentation. packages/dapi defines shared tools for apps/cli and desktop MCP (localhost:3274/mcp); packages/agent-chat includes Codex app-server JSON-RPC with MCP injection. Keep those interfaces intact.
 

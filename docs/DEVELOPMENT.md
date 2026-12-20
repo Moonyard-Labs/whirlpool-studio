@@ -12,7 +12,9 @@ Visit http://127.0.0.1:4321 in Chromium. This command builds the Solid entry and
 - npm run studio:check — strict TypeScript, Node tests (including local Comfy HTTP fixture), Vitest upstream compile and trim integration.
 - npm run check, npm run lint, npm test — upstream workspaces.
 - Optional Chromium smoke: install Playwright locally (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Launch `WHIRLPOOL_HOME=$(mktemp -d) PORT=4326 npm run studio`. In another terminal run `STUDIO_URL=http://127.0.0.1:4326 node studio/browser.mjs`. CHROME can point to an installed Chromium binary. This creates sample projects; use scratch data. LIVE_CODEX=1 also changes the newly generated TSX and sends its contents to Codex for a numeric edit. It can incur usage charges.
-- The desktop editor is separate: follow upstream's setup in README, including copying apps/web/.env.example to apps/web/.env if absent, then npm run dev. Open the folder shown in Edit (or use diffusion open with the linked CLI). Do not open the parent repository. Use the desktop preview/export controls. Sign-in and local Electron support may be required.
+## Desktop editing
+
+The desktop editor runs separately from the browser workspace. On macOS or Windows, copy `apps/web/.env.example` to `apps/web/.env` if it does not already exist, then run `npm run dev` from the repository root. This starts the Electron development app, which requires sign-in. Open the composition folder shown in **Edit**, not the parent repository, and use the desktop preview and export controls. For inherited editor internals and notices, see the [integration audit](UPSTREAM_INTEGRATION.md).
 
 ## Recovery
 
