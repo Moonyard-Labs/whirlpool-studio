@@ -8,10 +8,12 @@
 
 import { For, Show, createResource, createSignal, onCleanup, type JSX } from "solid-js";
 import { toast } from "somoto";
+import { MCP_URL } from "@diffusionstudio/dapi";
 
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Switch as Toggle, SwitchControl, SwitchInput, SwitchThumb } from "@/components/ui/switch";
+import { TextField, TextFieldInput, TextFieldLabel } from "@/components/ui/text-field";
 import { cx } from "@/lib/cva";
 import {
   AGENT_ICONS,
@@ -20,6 +22,7 @@ import {
   type AgentId,
   type McpAgentStatus,
 } from "@/lib/mcp";
+import { SETUP_HARNESSES, newMcpToken, setupScript } from "./scripts";
 
 import { DashboardDividedStack, DashboardInfoActionRow, DashboardSurfaceCard } from "@/components/dashboard/shared";
 
@@ -216,6 +219,111 @@ export function McpServerSection() {
           What is MCP?
         </a>
       </p>
+    </McpTitledSection>
+  );
+}
+
+const TOKEN_STORAGE_KEY = "whirlpool.mcp-token";
+
+function initialToken(): string {
+  try {
+    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (stored) return stored;
+    const fresh = newMcpToken();
+    localStorage.setItem(TOKEN_STORAGE_KEY, fresh);
+    return fresh;
+  } catch {
+    return newMcpToken();
+  }
+}
+
+export function McpSetupSection() {
+  const [status] = createResource(fetchMcpStatus);
+  const [token, setToken] = createSignal(initialToken());
+  const [harness, setHarness] = createSignal<AgentId>("claude-code");
+  const [copied, setCopied] = createSignal<"token" | "script" | null>(null);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(copiedTimer));
+
+  const url = () => status()?.url ?? MCP_URL;
+  const script = () => setupScript(harness(), url(), token());
+
+  const updateToken = (value: string) => {
+    setToken(value);
+    try {
+      localStorage.setItem(TOKEN_STORAGE_KEY, value);
+    } catch {
+      // The script still works for this session when storage is unavailable.
+    }
+  };
+
+  const copy = async (kind: "token" | "script", text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      clearTimeout(copiedTimer);
+      copiedTimer = setTimeout(() => setCopied(null), 2000);
+    } catch (e) {
+      toast.error(kind === "token" ? "Failed to copy token" : "Failed to copy script", {
+        description: (e as Error).message,
+      });
+    }
+  };
+
+  return (
+    <McpTitledSection
+      title="Copy-ready setup script"
+      description="Pick a harness, copy its script and paste it into a terminal. The script adds the local MCP server with this token as an Authorization: Bearer header."
+    >
+      <DashboardSurfaceCard class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-end gap-2">
+          <TextField class="min-w-56 flex-1">
+            <TextFieldLabel uiSize="compact">Access token</TextFieldLabel>
+            <TextFieldInput
+              uiSize="compact"
+              aria-label="MCP access token"
+              value={token()}
+              onInput={(e) => updateToken(e.currentTarget.value)}
+            />
+          </TextField>
+          <Button
+            variant="secondary"
+            disabled={!token().trim()}
+            onClick={() => void copy("token", token())}
+          >
+            {copied() === "token" ? "Copied!" : "Copy token"}
+          </Button>
+          <Button variant="secondary" onClick={() => updateToken(newMcpToken())}>
+            New token
+          </Button>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="min-w-56 flex-1">
+            Harness
+            <select
+              aria-label="Harness"
+              value={harness()}
+              onChange={(e) => setHarness(e.currentTarget.value as AgentId)}
+            >
+              <For each={SETUP_HARNESSES}>
+                {(item) => (
+                  <option value={item.id}>
+                    {item.label} · {item.hint}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
+          <Button variant="secondary" onClick={() => void copy("script", script())}>
+            {copied() === "script" ? "Copied!" : "Copy script"}
+          </Button>
+        </div>
+        <pre aria-label="Setup script">{script()}</pre>
+        <p class="text-xs text-muted-foreground">
+          Server URL: {url()}. Restart the selected harness after copying. The token is stored in this
+          browser only.
+        </p>
+      </DashboardSurfaceCard>
     </McpTitledSection>
   );
 }

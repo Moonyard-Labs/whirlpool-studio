@@ -50,7 +50,7 @@ Use one host at a time for a given workspace directory. Quit the desktop app or 
 
 ## Optional integrations
 
-- **MCP agents** can be attached to the desktop story workspace from its **MCP** page. Toggle installed agents such as Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf or OpenCode to write the app’s local MCP entry into their configs, or copy the server URL for another client. The browser workspace explains that setup lives in the desktop app.
+- **MCP agents** can be attached to the story workspace from its **MCP** page. The desktop page toggles installed agents such as Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf or OpenCode, and both hosts offer a copy-ready per-harness setup script with an access token plus the server URL for another client.
 - **Codex** can propose alternate scripts, shot breakdowns, and focused edits. Install and sign in to the Codex CLI to use it. Requests send story or cut context to the configured Codex service; proposals are reviewed before they’re applied. See [Codex proposals](docs/AGENT_TOOLS.md).
 - **ComfyUI** can generate takes from your own API-format workflows. The default endpoint is `http://127.0.0.1:8188`; set `COMFY_URL` to use another private endpoint. See [generation setup and job recovery](docs/GENERATION_PIPELINES.md).
 
