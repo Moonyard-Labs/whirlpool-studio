@@ -2,9 +2,9 @@
 
 ## One application, two hosts
 
-- Extend the existing editor. `apps/web/src/workspace/` owns all story UI. Mount the same Solid components in the authenticated desktop route and the local browser entry. Do not create a second frontend, theme, component library, Vite config, or timeline.
+- Extend the existing editor. `apps/web/src/workspace/` owns all story UI. Mount the same Solid components in the desktop route and the local browser entry. Local Electron work must not require a Diffusion Studio account; keep sign-in available for cloud features. Do not create a second frontend, theme, component library, Vite config, or timeline.
 - Use the editor's SolidJS, TypeScript, Tailwind v4, Kobalte, `@/components/ui`, `@/components/dashboard/navigation`, icons and `@/index.css` tokens. Extract shared primitives rather than duplicating them. Use `@/components/ui/select-menu` for single-choice dropdowns; do not add native `<select>` controls or local menu styling. Scope any workspace-specific layout styles to `.workspace`; no global resets, hardcoded theme colors or platform-specific UI forks.
-- Use the existing router, project host, asset library, timeline and export providers. Open cuts via `openProjectFolder` and `projectRoute`; preserve return navigation. Use `AssetLibrary.store` for copied takes. Do not bypass authentication, project initialization or permission checks.
+- Use the existing router, project host, asset library, timeline and export providers. Open cuts via `openProjectFolder` and `projectRoute`; preserve return navigation. Use `AssetLibrary.store` for copied takes. Preserve authentication for cloud features and do not bypass project initialization or permission checks. Keep [the cloud feature inventory](docs/CLOUD_FEATURES.md) current.
 - Keep Node-only implementation in `studio/` and Electron adapters in `apps/desktop/src/`. `studio/service.ts` owns validated command dispatch for both hosts. Browser code must not import Node services, secrets or executable project code. No renderer-supplied filesystem paths for workspace commands. Preserve loopback, Origin, Tailscale identity and media-name checks.
 
 ## Data and ownership

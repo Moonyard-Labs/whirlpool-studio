@@ -45,7 +45,7 @@ export function DashboardSidebarUser(props: DashboardSidebarUserProps) {
 
   const displayName = () => {
     const user = auth.user();
-    return user?.user_metadata?.full_name || user?.email || "User";
+    return user?.user_metadata?.full_name || user?.email || (user ? "User" : "Local workspace");
   };
 
   const planLabel = () => `${planName(auth.plan())} Plan`;
@@ -81,7 +81,7 @@ export function DashboardSidebarUser(props: DashboardSidebarUserProps) {
             {displayName()}
           </span>
           <span class="truncate text-xxs text-muted-foreground">
-            {planLabel()}
+            {auth.isAuthenticated() ? planLabel() : "Settings & sign-in"}
           </span>
         </div>
         <Icon name="settings" class="shrink-0 text-muted-foreground" />

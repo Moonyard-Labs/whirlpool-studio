@@ -351,6 +351,7 @@ export function Toolbar() {
             size="icon-square"
             class={promptInputOpen() ? 'text-foreground' : 'text-muted-foreground'}
             variant={promptInputOpen() ? 'default' : 'ghost'}
+            aria-label="AI generate"
             onClick={() => setPromptInputOpen(!promptInputOpen())}
           >
             <Icon name="ai-generate" class="size-7" />

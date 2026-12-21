@@ -66,11 +66,13 @@ export function AuthProvider(props: { children: JSX.Element }) {
       return;
     }
 
-    void supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setAnalyticsSession(data.session?.access_token ?? null);
-      setIsLoading(false);
-    });
+    void supabase.auth.getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+        setAnalyticsSession(data.session?.access_token ?? null);
+      })
+      .catch((err) => console.error('[auth] Could not restore session', err))
+      .finally(() => setIsLoading(false));
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
       const isNewUser = newSession?.user.id !== session()?.user.id;
@@ -113,8 +115,7 @@ export function AuthProvider(props: { children: JSX.Element }) {
 
   onMount(() => {
     if (!window.desktop) return;
-    // Must live in AuthProvider — ElectronProvider only mounts after sign-in,
-    // but the OAuth deep link arrives while the user is still signed out.
+    // The deep link can arrive while the user is signed out or the dialog is closed.
     const handleAuthCallbackUrl = async (url: string | null) => {
       if (!supabase || !url) return;
 

@@ -25,17 +25,21 @@ const paymentRequiredLink: TRPCLink<AppRouter> = () => ({ next, op }) =>
     return () => sub.unsubscribe();
   });
 
-/** The Diffusion Studio API (v2), authenticated with the Supabase session. */
-export const api = createTRPCClient<AppRouter>({
-  links: [
-    paymentRequiredLink,
-    httpBatchLink({
-      url: `${import.meta.env.VITE_API_URL ?? ""}/api/v2/trpc`,
-      async headers() {
-        const session = await supabase?.auth.getSession();
-        const token = session?.data.session?.access_token;
-        return token ? { Authorization: `Bearer ${token}` } : {};
-      },
-    }),
-  ],
-});
+function apiLink(requireSession: boolean) {
+  return httpBatchLink<AppRouter>({
+    url: `${import.meta.env.VITE_API_URL ?? ""}/api/v2/trpc`,
+    async headers() {
+      const session = await supabase?.auth.getSession();
+      const token = session?.data.session?.access_token;
+      if (token) return { Authorization: `Bearer ${token}` };
+      if (requireSession) throw new Error("Sign in to use Diffusion Studio cloud features.");
+      return {};
+    },
+  });
+}
+
+/** Refuse cloud requests before transport unless there is a Supabase session. */
+export const api = createTRPCClient<AppRouter>({ links: [paymentRequiredLink, apiLink(true)] });
+
+/** Telemetry is deliberately separate from the authenticated API surface. */
+export const trackEvents = createTRPCClient<AppRouter>({ links: [apiLink(false)] }).events.track;

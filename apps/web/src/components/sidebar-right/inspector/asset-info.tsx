@@ -20,6 +20,7 @@ import { useAssetSelection } from "@/engine/hooks";
 import { insertAssetAtPlayhead, replaceAssetSource } from "@/engine/asset-actions";
 import { modelOption } from "@/components/genai/config";
 import { api } from "@/lib/api";
+import { useAuth } from "@/context/auth";
 
 import type { Asset } from "@diffusionstudio/assets";
 
@@ -113,7 +114,15 @@ export function AssetInfoPanel() {
 }
 
 export function useAssetMetadataRows(asset: Accessor<Asset | undefined>) {
-  const [job] = createResource(() => asset()?.job, (id) => api.jobs.get.query({ id }));
+  const auth = useAuth();
+  const [job] = createResource(
+    () => {
+      const userId = auth.user()?.id;
+      const id = asset()?.job;
+      return userId && id ? { userId, id } : undefined;
+    },
+    ({ id, userId }) => api.jobs.get.query({ id }).then((data) => ({ userId, data }), () => undefined),
+  );
 
   return createMemo(() => {
     const a = asset();
@@ -139,7 +148,8 @@ export function useAssetMetadataRows(asset: Accessor<Asset | undefined>) {
     const imported = formatAssetDate(a.createdAt);
     const modified = a.stat ? formatAssetDate(a.stat.mtime) : null;
 
-    const generation = a.job && job.latest?.id === a.job ? job.latest : undefined;
+    const entry = a.job && auth.isAuthenticated() ? job.latest : undefined;
+    const generation = entry && entry.userId === auth.user()?.id && entry.data.id === a.job ? entry.data : undefined;
     const prompt = generation && "prompt" in generation.request ? generation.request.prompt ?? null : null;
     const model = generation ? modelOption(generation.model)?.name ?? generation.model : null;
 

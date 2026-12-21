@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { Show } from "solid-js";
+import { useAuth } from "@/context/auth";
 import { ToolType } from "@diffusionstudio/runtime";
 import { AutoCaptionsCommand } from "./auto-captions";
 import { CleanUpCommand } from "./clean-up";
@@ -33,19 +35,22 @@ export { ReloadWindowCommand } from "./reload-window";
  * the project folder can be opened, and the panels around the canvas.
  */
 export function CanvasCommands() {
+  const auth = useAuth();
   return (
     <>
-      <GenerateCommand mode="IMAGE" />
-      <GenerateCommand mode="VIDEO" />
-      <GenerateCommand mode="VOICE" />
-      <GenerateCommand mode="AUDIO" />
-      <EditWithPromptCommand />
-      <MakeVideoCommand />
-      <RerunCommand />
-      <ReuseSettingsCommand />
-      <UpscaleCommand />
-      <RemoveBackgroundCommand />
-      <AutoCaptionsCommand />
+      <Show when={auth.isAuthenticated()}>
+        <GenerateCommand mode="IMAGE" />
+        <GenerateCommand mode="VIDEO" />
+        <GenerateCommand mode="VOICE" />
+        <GenerateCommand mode="AUDIO" />
+        <EditWithPromptCommand />
+        <MakeVideoCommand />
+        <RerunCommand />
+        <ReuseSettingsCommand />
+        <UpscaleCommand />
+        <RemoveBackgroundCommand />
+        <AutoCaptionsCommand />
+      </Show>
       <RemoveSilenceCommand />
       <MediaAssetCommands />
       <CleanUpCommand />

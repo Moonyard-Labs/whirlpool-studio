@@ -4,7 +4,7 @@
 
 
 import { MAIN_CHANNELS } from "@desktop/main-channels";
-import { api } from "@/lib/api";
+import { trackEvents } from "@/lib/api";
 import { mainBridge } from "@/lib/ipc";
 
 import type { ClientEventName, TrackedEvent, TrackProps } from "@diffusionstudio/api-contract";
@@ -32,7 +32,7 @@ export function initAnalytics(): void {
     if (!queue.length) return;
     const events = queue.splice(0, 100);
     // Best effort: a failed batch is dropped rather than replayed under a different session.
-    api.events.track
+    trackEvents
       .mutate({
         source: window.desktop ? "desktop" : "web",
         appVersion: APP_VERSION,

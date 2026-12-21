@@ -20,6 +20,8 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { Show, onCleanup, onMount } from "solid-js";
 import { isInputTarget } from "@/utils";
 import { useEditorApi } from "@/dapi";
+import { useAuth } from "@/context/auth";
+import { showSignIn } from "@/pages/login";
 import { desktopAppPlatformLabel, downloadDesktopApp } from "@/lib/desktop-app";
 import type { ProjectRouteState } from "@/hooks/use-project-route";
 import { FileMenu, useFileCommands } from "./file-menu";
@@ -33,6 +35,7 @@ export function ProjectMenu() {
   const navigate = useNavigate();
   const location = useLocation<ProjectRouteState>();
   const { isDesktop } = useEditorApi();
+  const auth = useAuth();
   const fileCommands = useFileCommands();
 
   const handleOpenDashboard = () => {
@@ -140,14 +143,16 @@ export function ProjectMenu() {
             <DropdownMenuSeparator />
 
             <DropdownMenuGroup>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>AI credits</DropdownMenuSubTrigger>
-                <DropdownMenuPortal>
-                  <DropdownMenuSubContent class="w-[188px]">
-                    <AiCreditsMenu />
-                  </DropdownMenuSubContent>
-                </DropdownMenuPortal>
-              </DropdownMenuSub>
+              <Show when={auth.isAuthenticated()}>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>AI credits</DropdownMenuSubTrigger>
+                  <DropdownMenuPortal>
+                    <DropdownMenuSubContent class="w-[188px]">
+                      <AiCreditsMenu />
+                    </DropdownMenuSubContent>
+                  </DropdownMenuPortal>
+                </DropdownMenuSub>
+              </Show>
 
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Help</DropdownMenuSubTrigger>
@@ -158,7 +163,9 @@ export function ProjectMenu() {
                 </DropdownMenuPortal>
               </DropdownMenuSub>
 
-              <DropdownMenuItem onSelect={handleOpenAccount}>Account</DropdownMenuItem>
+              <Show when={auth.isAuthenticated()} fallback={<DropdownMenuItem onSelect={showSignIn}>Sign in</DropdownMenuItem>}>
+                <DropdownMenuItem onSelect={handleOpenAccount}>Account</DropdownMenuItem>
+              </Show>
             </DropdownMenuGroup>
 
             <Show when={!isDesktop}>
