@@ -2,7 +2,7 @@
 
 Whirlpool extends the SolidJS editor in `apps/web`. The dashboard and story workspace share navigation, controls, icons, Tailwind tokens and typography. The workspace lives in `apps/web/src/workspace/`; `desktop.tsx` mounts it under Electron’s local `/workspace` route and `browser.tsx` is the account-free Chromium entry. Both use `apps/web/vite.config.ts`. The workspace **MCP** page and dashboard **MCP & CLI** view share the agent switches and server URL card in `apps/web/src/components/mcp/sections.tsx`; desktop uses the existing IPC config writer. The workspace page also renders copy-ready per-harness setup scripts with a locally stored access token from `apps/web/src/components/mcp/scripts.ts`; the browser workspace keeps the scripts while explaining that agent switches live in the desktop app. See [project rules](../AGENTS.md).
 
-See [Cloud features and sign-in](CLOUD_FEATURES.md) for the account-linked features and separate service credentials.
+The dashboard route is available without a session on both hosts. Account views and cloud API calls require authentication. See [Cloud features and sign-in](CLOUD_FEATURES.md) for the account-linked features and separate service credentials.
 
 ## Hosts
 

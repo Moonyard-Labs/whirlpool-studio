@@ -46,9 +46,10 @@ function AuthGate(props: { children: JSX.Element }) {
 
 function BootSplash() {
   const auth = useAuth();
+  const location = useLocation();
 
   createEffect(() => {
-    if (!window.desktop && auth.isLoading()) return;
+    if (!window.desktop && location.pathname !== '/' && auth.isLoading()) return;
     document.getElementById('boot-splash')?.remove();
   });
 
@@ -131,7 +132,7 @@ function App() {
       )}
     >
       <Route path="/auth/callback" component={AuthCallbackPage} />
-      <Route path="/" component={() => <AuthGate><DashboardPage /></AuthGate>} />
+      <Route path="/" component={DashboardPage} />
       <Route path="/workspace" component={() => <AuthGate><WorkspacePage /></AuthGate>} />
       <Route path="/projects/*ref" component={() => <AuthGate><ProjectPage /></AuthGate>} />
       <Route path="*404" component={NotFoundPage} />

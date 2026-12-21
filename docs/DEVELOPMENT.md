@@ -22,6 +22,9 @@ Repository names and branch sync history persist per project in `WHIRLPOOL_HOME/
 - npm run studio:check — strict TypeScript, Node tests (including local Comfy HTTP fixture), Vitest upstream compile and trim integration.
 - npm run check, npm run lint, npm test — upstream workspaces.
 - Optional Chromium smoke: install Playwright locally (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Launch `WHIRLPOOL_HOME=$(mktemp -d) PORT=4326 npm run studio`. In another terminal run `STUDIO_URL=http://127.0.0.1:4326 node studio/browser.mjs`. CHROME can point to an installed Chromium binary. This creates sample projects; use scratch data. LIVE_CODEX=1 also changes the newly generated TSX and sends its contents to Codex for a numeric edit. It can incur usage charges.
+
+Run `npm run dev:web_v1` to open the web dashboard at `http://localhost:5173/` without signing in. Cloud account screens still require sign-in. Use `npm run studio` for browser-based story editing.
+
 ## Desktop editing
 
 On macOS or Windows, run `npm run dev` from the repository root. The Electron development app needs no sign-in for local work. To test Diffusion Studio cloud features, configure `apps/web/.env` using `apps/web/.env.example` and sign in from the dashboard's **Account** settings. The development launcher loads the optional root `.env.studio.local` for the desktop process, not the web client. Packaged builds use the environment inherited at launch.

@@ -1,6 +1,6 @@
 # Cloud features and sign-in
 
-Electron opens the dashboard, story workspace and project editor without a Diffusion Studio account. Use **Settings & sign-in → Account** on the dashboard or **Sign in** in the project menu for cloud features. The standard non-Electron editor continues to require sign-in. The separate local Chromium workspace (`npm run studio`) needs no Diffusion Studio account for writing, importing media, mock generation or preparing a cut. It does not host the graphical timeline. See [Development](DEVELOPMENT.md) for local setup.
+The web and Electron dashboards open without a Diffusion Studio account. Electron also opens the local story workspace and project editor without an account. Use **Settings & sign-in → Account** on the dashboard or **Sign in** in the project menu for cloud features. The non-Electron project editor requires sign-in. The separate local Chromium workspace (`npm run studio`) needs no Diffusion Studio account for writing, importing media, mock generation or preparing a cut. It does not host the graphical timeline. See [Development](DEVELOPMENT.md) for local setup.
 
 ## Diffusion Studio account features
 
