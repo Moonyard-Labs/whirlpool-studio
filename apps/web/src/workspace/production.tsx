@@ -1,7 +1,12 @@
+import { TakePreview } from './media';
+import { Button } from '@/components/ui/button';
+import { SelectMenu } from '@/components/ui/select-menu';
 import { For, Show, createSignal } from 'solid-js';
-import { workflow, type Job } from './model.ts';
+import { workflow, type Job } from '../../../../studio/model.ts';
+import klein from '../../../../docs/examples/flux3-klein-api.json';
 import type { Context } from './creative.tsx';
 export function Production(c: Context & { jobs: Job[] }) {
+  const [connection, report] = createSignal('');
   const [json, write] = createSignal(''),
     [prompt, map] = createSignal(''),
     [reference, ref] = createSignal(''),
@@ -16,21 +21,43 @@ export function Production(c: Context & { jobs: Job[] }) {
     <>
       <article>
         <h2>ComfyUI · API workflow</h2>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            c.run(async () => {
+              report('');
+              report(await c.request<string>({ op: 'checkComfy' }));
+            })
+          }
+        >
+          Test connection
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            if (json() && !confirm('Replace the current workflow and mappings?')) return;
+            load({ graph: klein, prompt: '3.text', reference: '', output: '9' });
+          }}
+        >
+          Load FLUX.3 Klein example
+        </Button>
+        <Show when={connection()}>
+          <p role="status">{connection()}</p>
+        </Show>
         <p>
           Use a trusted API-format graph. A reference mapping uploads the approved image and selects the
           video prompt. Otherwise the image prompt is used.
         </p>
         <label>
           Shot
-          <select value={c.selected() || ''} onChange={(e) => c.pick(e.currentTarget.value)}>
-            <For each={c.story().shots}>
-              {(s, i) => (
-                <option selected={s.id === c.selected()} value={s.id}>
-                  {i() + 1} · {s.scene}
-                </option>
-              )}
-            </For>
-          </select>
+          <SelectMenu
+            ariaLabel="Shot"
+            class="mt-1 mb-3"
+            value={c.selected()}
+            placeholder="Select shot"
+            options={c.story().shots.map((s, i) => ({ value: s.id, label: `${i + 1} · ${s.scene}` }))}
+            onChange={c.pick}
+          />
         </label>
         <label>
           Import JSON
@@ -70,8 +97,7 @@ export function Production(c: Context & { jobs: Job[] }) {
             <input placeholder="9" value={output()} onInput={(e) => out(e.currentTarget.value)} />
           </label>
         </section>
-        <button
-          class="primary"
+        <Button
           disabled={c.dirty() || !c.selected()}
           onClick={() =>
             c.run(async () => {
@@ -94,7 +120,7 @@ export function Production(c: Context & { jobs: Job[] }) {
           }
         >
           Submit to ComfyUI
-        </button>
+        </Button>
       </article>
       <For each={c.jobs.filter((j) => j.story === c.story().id)}>
         {(j) => (
@@ -108,26 +134,87 @@ export function Production(c: Context & { jobs: Job[] }) {
             <code>
               {j.error || j.remote || 'Submission unconfirmed. Check ComfyUI before retrying.'}
             </code>
-            <p>{j.output}</p>
-            <button
+            <Show when={j.output}>
+              {(file) => (
+                <>
+                  <TakePreview project={c.base().project} file={file()} alt="Generated take" />
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      c.pick(j.shot);
+                      c.setPage('Storyboard');
+                    }}
+                  >
+                    Review takes
+                  </Button>
+                </>
+              )}
+            </Show>
+            <Button
+              variant="secondary"
               onClick={() => {
                 load(j.graph);
                 c.pick(j.shot);
               }}
             >
               Load workflow
-            </button>
+            </Button>
+            <Show when={j.status === 'submitting'}>
+              <p>
+                Client ID: <code>{j.id}</code>
+              </p>
+              <Button
+                variant="secondary"
+                disabled={c.dirty()}
+                onClick={() =>
+                  c.run(async () =>
+                    c.accept(
+                      await c.request({
+                        op: 'refresh',
+                        ...c.base(),
+                        job: j.id,
+                      }),
+                    ),
+                  )
+                }
+              >
+                Find in queue & history
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={c.dirty()}
+                onClick={() => {
+                  if (
+                    confirm(
+                      'Have you checked ComfyUI? This permits another submission without cancelling any remote work. Duplicate charges are possible.',
+                    )
+                  )
+                    c.run(async () =>
+                      c.accept(
+                        await c.request({
+                          op: 'abandon',
+                          ...c.base(),
+                          job: j.id,
+                        }),
+                      ),
+                    );
+                }}
+              >
+                Abandon locally
+              </Button>
+            </Show>
             <Show when={j.status === 'queued'}>
               <For each={['refresh', 'cancel'] as const}>
                 {(op) => (
-                  <button
+                  <Button
+                    variant="secondary"
                     disabled={c.dirty()}
                     onClick={() =>
                       c.run(async () => c.accept(await c.request({ op, ...c.base(), job: j.id })))
                     }
                   >
                     {op === 'refresh' ? 'Check & retrieve' : 'Cancel pending'}
-                  </button>
+                  </Button>
                 )}
               </For>
             </Show>

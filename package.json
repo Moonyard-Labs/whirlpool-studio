@@ -10,8 +10,9 @@
   ],
   "scripts": {
     "dev": "npm run dev:desktop",
-    "studio": "vite build --config studio/vite.config.ts && esbuild apps/desktop/src/edit.ts --bundle --platform=node --format=esm --external:ts-morph --outfile=node_modules/.whirlpool/edits.mjs && node studio/server.ts",
-    "studio:check": "tsc -p studio && node --test studio/*.test.ts && vitest run studio/cut.spec.ts",
+    "studio": "npm run studio:build && node --env-file-if-exists=.env.studio.local studio/server.ts",
+    "studio:build": "node scripts/studio-build.mjs",
+    "studio:check": "tsc -p studio && npm run check -w @diffusionstudio/web -w @diffusionstudio/desktop && node --test studio/*.test.ts && vitest run studio/cut.spec.ts",
     "dev:web_v1": "npm run dev --workspace=@diffusionstudio/web",
     "dev:desktop": "node scripts/dev-desktop.mjs",
     "build": "npm run build --workspace=@diffusionstudio/web",
@@ -25,6 +26,7 @@
     "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
-    "patch-package": "^8.0.1"
+    "patch-package": "^8.0.1",
+    "undici": "7.28.0"
   }
 }

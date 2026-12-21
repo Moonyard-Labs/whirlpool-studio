@@ -3,8 +3,11 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { inputs, isVideo, type Command, type Job } from './model.ts';
 import { hash, register } from './media.ts';
+import { SshTunnel } from './ssh.ts';
 import type { Store } from './store.ts';
 
+class UnconfirmedSubmission extends Error {}
+class RejectedRequest extends Error {}
 class ExecutionFailure extends Error {}
 const file = z.object({
   filename: z.string(),
@@ -23,6 +26,22 @@ const history = z.object({
 export class Comfy {
   url: string;
   token?: string;
+  tunnel?: SshTunnel;
+  static configured(env: NodeJS.ProcessEnv) {
+    const api = new Comfy(env.COMFY_URL || 'http://127.0.0.1:8188', env.COMFY_TOKEN);
+    if (env.COMFY_SSH) {
+      api.tunnel = new SshTunnel(env);
+      api.url = api.tunnel.endpoint;
+    }
+    return api;
+  }
+  async check() {
+    const stats = z.object({
+      system: z.object({ comfyui_version: z.string().optional() }),
+      devices: z.array(z.object({ name: z.string() })),
+    }).parse(await (await this.send('/system_stats')).json());
+    return [this.url, 'ComfyUI ' + (stats.system.comfyui_version || ''), ...stats.devices.map(d => d.name)].join(' · ');
+  }
   constructor(endpoint: string, token?: string) {
     const u = new URL(endpoint);
     if (
@@ -43,17 +62,23 @@ export class Comfy {
     const headers = new Headers();
     if (this.token) headers.set('Authorization', 'Bearer ' + this.token);
     if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json');
-    const r = await fetch(this.url + path, {
+    const transport: object = this.tunnel ? { dispatcher: await this.tunnel.connect() } : {};
+    const origin = this.tunnel ? 'http://127.0.0.1' : this.url;
+    const r = await fetch(origin + path, {
+      ...transport,
       redirect: 'error',
       headers,
       method: body ? 'POST' : 'GET',
       body: body instanceof FormData ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(30000),
     }).catch(() => {
-      throw Error('Cannot reach ComfyUI at ' + this.url + '. Check the server, tunnel and COMFY_URL.');
-    });
-    if (!r.ok)
       throw Error(
+        'Cannot reach ComfyUI at ' + this.url + '. Check the server, tunnel and COMFY_URL.',
+      );
+    });
+    if (!r.ok) {
+      const Failure = r.status === 400 || r.status === 422 ? RejectedRequest : Error;
+      throw new Failure(
         'ComfyUI ' +
           path.split('?')[0] +
           ' returned ' +
@@ -61,6 +86,7 @@ export class Comfy {
           ': ' +
           (await r.text()).slice(0, 500),
       );
+    }
     return r;
   }
   async submit(j: Job, dir: string) {
@@ -88,11 +114,54 @@ export class Comfy {
         .parse(await (await this.send('/upload/image', form)).json());
       set(j.graph.reference, [upload.subfolder, upload.name].filter(Boolean).join('/'));
     }
-    const result = await this.send('/prompt', { prompt: graph, client_id: j.id });
-    return z.object({ prompt_id: z.string().min(1) }).parse(await result.json()).prompt_id;
+    try {
+      const result = await this.send('/prompt', {
+        prompt: graph,
+        client_id: j.id,
+      });
+      return z.object({ prompt_id: z.string().min(1) }).parse(await result.json()).prompt_id;
+    } catch (e) {
+      if (e instanceof RejectedRequest) throw e;
+      throw new UnconfirmedSubmission(
+        'Submission unconfirmed. Check queue and history. ' + String(e),
+      );
+    }
+  }
+  async recover(client: string) {
+    // ComfyUI queue rows and history.prompt share [number, id, graph, extra_data, ...].
+    const matches = new Set<string>();
+    function inspect(row: unknown) {
+      if (
+        Array.isArray(row) &&
+        row[3]?.client_id === client &&
+        typeof row[1] === 'string' &&
+        row[1]
+      )
+        matches.add(row[1]);
+    }
+    const queue = z
+      .object({
+        queue_running: z.array(z.unknown()),
+        queue_pending: z.array(z.unknown()),
+      })
+      .parse(await (await this.send('/queue')).json());
+    queue.queue_running.forEach(inspect);
+    queue.queue_pending.forEach(inspect);
+    // Read history second so a job finishing during recovery is not missed.
+    const recent = z
+      .record(z.string(), z.object({ prompt: z.unknown() }))
+      .parse(await (await this.send('/history?max_items=100')).json());
+    for (const item of Object.values(recent)) inspect(item.prompt);
+    const [id] = matches;
+    if (!id)
+      throw Error(
+        'No match in queue or latest 100 history entries. Check ComfyUI manually before retrying.',
+      );
+    if (matches.size !== 1) throw Error('Multiple matching prompts. Inspect ComfyUI manually.');
+    return id;
   }
   async poll(j: Job) {
-    const raw = await (await this.send('/history/' + encodeURIComponent(j.remote))).json();
+    const raw = z.record(z.string(), z.unknown()).parse(await (await this.send('/history/' + encodeURIComponent(j.remote))).json());
     if (!Object.hasOwn(raw, j.remote)) return;
     const item = history.parse(raw[j.remote]);
     if (item.status?.status_str === 'error')
@@ -105,7 +174,7 @@ export class Comfy {
     return Buffer.from(await res.arrayBuffer());
   }
 }
-export type Work = Extract<Command, { op: 'submit' | 'refresh' | 'cancel' }>;
+export type Work = Extract<Command, { op: 'submit' | 'refresh' | 'cancel' | 'abandon' }>;
 export async function processJob(db: Store, api: Comfy, c: Work) {
   const p = db.current(c.project, c.head);
   const story = p.stories.find(
@@ -148,7 +217,7 @@ export async function processJob(db: Store, api: Comfy, c: Work) {
       job.remote = await api.submit(job, dir);
       job.status = 'queued';
     } catch (e) {
-      job.status = 'failed';
+      if (!(e instanceof UnconfirmedSubmission)) job.status = 'failed';
       job.error = String(e);
     }
     db.current(p.id, pending.head);
@@ -156,9 +225,22 @@ export async function processJob(db: Store, api: Comfy, c: Work) {
   }
   const job = p.jobs.find((j) => j.id === c.job)!;
   if (job.endpoint !== api.url) throw Error('Reconnect to ' + job.endpoint);
+  if (job.status === 'submitting' && c.op !== 'cancel') {
+    if (c.op === 'abandon') {
+      job.status = 'failed';
+      job.error = 'Unconfirmed submission abandoned locally. No remote cancellation requested.';
+    } else {
+      job.remote = await api.recover(job.id);
+      job.status = 'queued';
+      job.error = '';
+    }
+    db.current(p.id, c.head);
+    return db.commit(p, 'Generation ' + job.status + ': ' + shot.scene);
+  }
+  if (c.op === 'abandon') throw Error('Only unconfirmed submissions can be abandoned');
   if (job.status !== 'queued') throw Error('Job is not queued');
   if (c.op === 'cancel') {
-    const q = await (await api.send('/queue')).json();
+    const q = z.object({ queue_pending: z.array(z.array(z.unknown())) }).parse(await (await api.send('/queue')).json());
     if (!q.queue_pending?.some((row: unknown[]) => row[1] === job.remote))
       throw Error('Not pending. Refresh instead; running jobs are not interrupted.');
     await api.send('/queue', { delete: [job.remote] });

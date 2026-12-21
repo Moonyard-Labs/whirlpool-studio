@@ -5,7 +5,7 @@ Use Git, npm and Node with native TypeScript stripping (tested macOS, Node 26.10
     npm ci
     npm run studio
 
-Visit http://127.0.0.1:4321 in Chromium. This command builds the Solid entry and bundles the upstream TSX edit writer under node_modules/.whirlpool before serving; restart after source edits. PORT and WHIRLPOOL_HOME override port and storage directory. No upstream account, .env or external model is needed to write, import or use mock fixtures. Do not expose the server through a proxy: Host and Origin checks are for local use, not user authentication. Work only with trusted local files and workflows.
+Visit http://127.0.0.1:4321 in Chromium. This command builds the shared `apps/web/workspace.html` entry and bundles the upstream TSX edit writer under node_modules/.whirlpool before serving. PORT and WHIRLPOOL_HOME override port and storage directory. No upstream account, .env or external model is needed to write, import or use mock fixtures. Do not expose the server through a proxy: Host and Origin checks are for local use, not user authentication. Work only with trusted local files and workflows.
 
 ## Tests
 
@@ -14,7 +14,11 @@ Visit http://127.0.0.1:4321 in Chromium. This command builds the Solid entry and
 - Optional Chromium smoke: install Playwright locally (`npm install --no-save --package-lock=false playwright`, then `npx playwright install chromium`). Launch `WHIRLPOOL_HOME=$(mktemp -d) PORT=4326 npm run studio`. In another terminal run `STUDIO_URL=http://127.0.0.1:4326 node studio/browser.mjs`. CHROME can point to an installed Chromium binary. This creates sample projects; use scratch data. LIVE_CODEX=1 also changes the newly generated TSX and sends its contents to Codex for a numeric edit. It can incur usage charges.
 ## Desktop editing
 
-The desktop editor runs separately from the browser workspace. On macOS or Windows, copy `apps/web/.env.example` to `apps/web/.env` if it does not already exist, then run `npm run dev` from the repository root. This starts the Electron development app, which requires sign-in. Open the composition folder shown in **Edit**, not the parent repository, and use the desktop preview and export controls. For inherited editor internals and notices, see the [integration audit](UPSTREAM_INTEGRATION.md).
+On macOS or Windows, copy `apps/web/.env.example` to `apps/web/.env` if it does not already exist, then run `npm run dev` from the repository root. This starts the Electron development app, which requires sign-in. The development launcher loads the optional root `.env.studio.local` for the desktop process, not the web client. Packaged builds use the environment inherited at launch.
+
+Choose **Story workspace** from the dashboard; no HTTP server is required. The workspace and the timeline's **Import story take** dialog acquire the same local lock as the browser server, on first use. Stop the other host before opening a workspace or use different `WHIRLPOOL_HOME` directories. Quit Electron fully to release its lock.
+
+Desktop smoke: start with a scratch home, open **Story workspace**, and check the **MCP** page lists agents and can toggle at least one installed agent config on and off (use a scratch agent config or restore the file afterward). Then create a sample, approve a mock take and save. In **Edit** build a composition, choose **Open in timeline**, and verify playback. In **Assets → Import story take**, select a different take and verify it appears in the active folder. Use the project menu to go **Back to story workspace**, reload the cut in **Edit**, and record any manual edits. When opening a browser-generated cut manually, open the composition folder, not the parent Git repository. For inherited editor internals and notices, see the [integration audit](UPSTREAM_INTEGRATION.md).
 
 ## Recovery
 

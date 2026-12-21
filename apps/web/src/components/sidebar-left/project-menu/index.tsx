@@ -92,7 +92,7 @@ export function ProjectMenu() {
           <DropdownMenuContent class="w-[196px]">
             <DropdownMenuGroup>
               <DropdownMenuItem onSelect={handleOpenDashboard}>
-                Go to dashboard
+                {location.state?.returnTo === "/workspace" ? "Back to story workspace" : "Go to dashboard"}
                 <DropdownMenuShortcut>⇧⌘D</DropdownMenuShortcut>
               </DropdownMenuItem>
             </DropdownMenuGroup>

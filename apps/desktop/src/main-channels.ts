@@ -30,6 +30,8 @@ export type MainWireChannel = (typeof MAIN_WIRE)[keyof typeof MAIN_WIRE];
 // answered by the renderer's handlers (apps/web/src/dapi).
 export const MAIN_CHANNELS = {
   // Renderer→Main requests
+  WORKSPACE_EXECUTE: "workspace:execute",
+  WORKSPACE_MEDIA: "workspace:media",
   APP_OPEN_EXTERNAL: "app:open-external",
   APP_SHOW_IN_FOLDER: "app:show-in-folder",
   APP_EDITORS_LIST: "app:editors-list",
@@ -187,6 +189,8 @@ export type DeepLinkChannel =
   typeof MAIN_CHANNELS.AUTH_CALLBACK | typeof MAIN_CHANNELS.CHECKOUT_CALLBACK;
 
 export type MainRequestMap = {
+  [MAIN_CHANNELS.WORKSPACE_EXECUTE]: { request: { command: unknown }; response: unknown };
+  [MAIN_CHANNELS.WORKSPACE_MEDIA]: { request: { project: string; file: string }; response: Uint8Array<ArrayBuffer> };
   [MAIN_CHANNELS.APP_OPEN_EXTERNAL]: {
     request: { url: string };
     response: void;

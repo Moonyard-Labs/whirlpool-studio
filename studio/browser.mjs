@@ -9,7 +9,11 @@ try {
   await p.goto(process.env.STUDIO_URL || 'http://127.0.0.1:4321');
   const click = (name) => p.getByRole('button', { name }).first().click();
   await click('New project');
+  await p.getByLabel('Project name').fill('Sample');
+  await p.getByRole('button', { name: 'Create', exact: true }).click();
   await click('New story');
+  await p.getByLabel('Story title').fill('Signal at dawn');
+  await p.getByRole('button', { name: 'Create', exact: true }).click();
   await p.getByLabel('Premise').fill('An unexpected message.');
   await p.getByLabel('Script', { exact: true }).fill('Wake up.');
   await click('Save revision');
@@ -25,6 +29,10 @@ try {
   await click('Add shot');
   await p.getByLabel('camera').fill('Low');
   await click('Save revision');
+  await click('Generate takes');
+  await click('Load FLUX.3 Klein example');
+  assert.ok(JSON.parse(await p.getByLabel('Workflow JSON').inputValue())['9']);
+  await click('Storyboard');
   await click('Mock · add test card');
   await click('Approve take');
   await click('Save revision');
@@ -61,10 +69,12 @@ try {
     console.log('Live Codex preserved manual end time');
   }
   await click('History');
-  await p.locator('article:visible select option').nth(2).waitFor({ state: 'attached' });
-  await p.locator('article:visible select').selectOption({ index: 2 });
+  await p.getByLabel('Compare a revision').click();
+  await p.getByRole('option').nth(2).click();
   await click('Restore as alternative');
   await p.getByLabel('Restored script').waitFor();
+  await click('MCP');
+  await p.getByRole('heading', { name: 'Attach agents' }).waitFor();
   console.log('Browser workflow passed');
 } finally {
   await browser.close();

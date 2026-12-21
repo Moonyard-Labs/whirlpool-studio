@@ -8,6 +8,7 @@ import { restoreConfig } from "@/components/genai/saved-config";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { useWorld } from "@diffusionstudio/koota-solid";
 import { SidebarTabs } from "@/agent-chat";
+import { TakeImporter } from "@/workspace/take-importer";
 import { Button } from "../ui/button";
 import { Icon } from "../ui/icon";
 import {
@@ -654,6 +655,13 @@ export function Assets() {
           <SidebarTabs />
         </div>
         <div class="flex items-center gap-1 shrink-0">
+          <Show when={window.desktop}>
+            <TakeImporter store={async (blob, name) => {
+              const lib = library();
+              if (!lib) throw new Error("Open a project first.");
+              selectImported([await lib.store(blob, { folder: currentFolder(), name })]);
+            }} />
+          </Show>
           <Show when={hasAssets()}>
             <DropdownMenu placement="bottom-start">
               <Tooltip>

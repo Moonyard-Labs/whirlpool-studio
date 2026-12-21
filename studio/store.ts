@@ -75,6 +75,7 @@ export class Store {
     return this.open(key);
   }
   run(c: Command) {
+    if (c.op === 'checkComfy') throw Error('Use ComfyUI handler');
     if (c.op === 'list')
       return readdirSync(this.root)
         .filter((k) => id.safeParse(k).success && existsSync(join(this.root, k, 'project.json')))
@@ -111,7 +112,8 @@ export class Store {
       return this.git(p.id, 'log', '-100', '--format=%H %s', '--', 'project.json').split('\n');
     if (c.op === 'inspect')
       return migrate(JSON.parse(this.git(p.id, 'show', c.revision + ':project.json')));
-    if (c.op === 'cancel' || c.op === 'refresh' || c.op === 'submit') throw Error('Use job handler');
+    if (c.op === 'abandon' || c.op === 'cancel' || c.op === 'refresh' || c.op === 'submit')
+      throw Error('Use job handler');
     if (c.op === 'propose') throw Error('Use agent handler');
     if (c.op === 'attach') {
       const story = p.stories.find((s) => s.id === c.story);

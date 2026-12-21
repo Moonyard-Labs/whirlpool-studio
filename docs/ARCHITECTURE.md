@@ -1,2 +1,15 @@
 # Architecture
-Run an independent Solid/Vite entry and loopback Node TypeScript host. Avoid patching upstream authentication or emulating Electron. One trusted operator, private local workspace outside web root. Explicit save boundaries; server validates operations against a current revision. Each project owns one atomic JSON document plus immutable media. Git captures creative revisions; no SQL projection needed yet. TSX owns final editorial timing, not the storyboard; create new composition folders instead of regenerating over hand edits. Keep the browser separate from executable composition code. Use structured, reviewable agent output, never arbitrary project paths or shell commands.
+
+Whirlpool extends the SolidJS editor in `apps/web`. The dashboard and story workspace share navigation, controls, icons, Tailwind tokens and typography. The workspace lives in `apps/web/src/workspace/`; `desktop.tsx` mounts it under the authenticated `/workspace` route and `browser.tsx` is the account-free local entry. Both use `apps/web/vite.config.ts`. The workspace **MCP** page and dashboard **MCP & CLI** view share the agent switches and server URL card in `apps/web/src/components/mcp/sections.tsx`; desktop uses the existing IPC config writer, and the browser workspace shows the desktop-only notice. See [project rules](../AGENTS.md).
+
+## Hosts
+
+- Desktop: `client.ts` calls the existing preload bridge. `apps/desktop/src/workspace.ts` lazily acquires the workspace, validates media identifiers, and returns media bytes over IPC. The renderer creates scoped object URLs and revokes them on cleanup. Desktop does not require a running HTTP server.
+- Browser: `npm run studio` builds the same views in workspace mode. `studio/server.ts` serves the bundle, byte-range media and JSON commands on loopback. No Electron emulation, executable composition code, or graphical timeline in the browser. This host is for one trusted operator, not public hosting.
+- Both: `studio/service.ts` parses commands, dispatches Git operations, generation, proposals and cuts, and owns `.studio-lock` until host exit. Only one host at a time may own a given `WHIRLPOOL_HOME`. The editor by itself does not acquire this lock.
+
+## Projects and media
+
+Each story project is an atomic JSON document with Git history and immutable media. Explicit saves check the current revision. Agent output must be structured and reviewable. A new composition copies approved takes into a new folder and emits `index.tsx`. Editorial timing then belongs to TSX. Never regenerate over hand edits.
+
+Desktop opens that folder through the existing project host, which registers the project before navigating to the standard timeline. The Assets panel can copy other takes, including unapproved alternatives, into the current library folder without changing story approval. The browser displays the folder path for manual opening. Both hosts can reload a cut and explicitly record desktop edits.

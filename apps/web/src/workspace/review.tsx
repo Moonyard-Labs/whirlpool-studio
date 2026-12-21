@@ -1,16 +1,24 @@
+import { Button } from '@/components/ui/button';
+import { SelectMenu } from '@/components/ui/select-menu';
 import { createSignal, For, Show, onMount } from 'solid-js';
 import { base64, card, testClip } from './mock.ts';
-import type { CutView } from './timeline.ts';
-import type { CutRecord, Command } from './model.ts';
+import { mediaUrl, TakePreview } from './media';
+import type { CutView } from '../../../../studio/model.ts';
+import type { CutRecord, Command } from '../../../../studio/model.ts';
 import type { Context } from './creative.tsx';
-import { inputs, isVideo, type Project, type Shot, type Story } from './model.ts';
+import { inputs, isVideo, type Project, type Shot, type Story } from '../../../../studio/model.ts';
 export function Takes(c: Context & { shot: Shot; choose: (id: string) => void }) {
-  const uri = (name: string) => '/media/' + c.base().project + '/' + name;
   const image = () => c.shot.takes.find((t) => t.id === c.shot.approvedTake && !isVideo(t.file));
   function mock(video: boolean) {
     c.run(async () => {
       const source = video ? 'Mock zoom clip' : 'Mock test card';
-      const data = video ? await testClip(uri(image()!.file), c.shot.duration) : card();
+      const url = video ? await mediaUrl(c.base().project, image()!.file) : '';
+      let data: string;
+      try {
+        data = video ? await testClip(url, c.shot.duration) : card();
+      } finally {
+        if (url) URL.revokeObjectURL(url);
+      }
       c.accept(
         await c.request({
           op: 'attach',
@@ -46,35 +54,30 @@ export function Takes(c: Context & { shot: Shot; choose: (id: string) => void })
           }}
         />
       </label>
-      <button disabled={c.dirty()} onClick={() => mock(false)}>
+      <Button variant="secondary" disabled={c.dirty()} onClick={() => mock(false)}>
         Mock · add test card
-      </button>
+      </Button>
       <Show when={image()}>
-        <button disabled={c.dirty()} onClick={() => mock(true)}>
+        <Button variant="secondary" disabled={c.dirty()} onClick={() => mock(true)}>
           Mock · zoom approved image to WebM
-        </button>
+        </Button>
       </Show>
       <section>
         <For each={c.shot.takes}>
           {(take) => (
             <div>
-              <Show
-                when={isVideo(take.file)}
-                fallback={
-                  <a target="_blank" rel="noreferrer" href={uri(take.file)}>
-                    <img src={uri(take.file)} alt={take.source} />
-                  </a>
-                }
-              >
-                <video controls src={uri(take.file)} />
-              </Show>
+              <TakePreview project={c.base().project} file={take.file} alt={take.source} />
               <small>
                 {take.source} · {take.file.slice(0, 8)}{' '}
                 {inputs(c.shot) !== take.input ? '· Spec changed' : ''}
               </small>
-              <button disabled={take.id === c.shot.approvedTake} onClick={() => c.choose(take.id)}>
+              <Button
+                variant="secondary"
+                disabled={take.id === c.shot.approvedTake}
+                onClick={() => c.choose(take.id)}
+              >
                 {take.id === c.shot.approvedTake ? 'Approved' : 'Approve take'}
-              </button>
+              </Button>
             </div>
           )}
         </For>
@@ -116,52 +119,71 @@ export function Cut(c: Context & { cuts: CutRecord[] }) {
           <input type="number" value={height()} onInput={(e) => h(+e.currentTarget.value)} />
         </label>
       </section>
-      <button
+      <Button
+        variant="secondary"
         disabled={c.dirty()}
         onClick={() =>
           load({ op: 'compose', ...c.base(), story: c.story().id, width: width(), height: height() })
         }
       >
         Build desktop composition
-      </button>
+      </Button>
       <For each={cuts()}>
         {(cut) => (
-          <button disabled={c.dirty()} onClick={() => load({ op: 'readCut', ...c.base(), cut: cut.id })}>
+          <Button
+            variant="secondary"
+            disabled={c.dirty()}
+            onClick={() => load({ op: 'readCut', ...c.base(), cut: cut.id })}
+          >
             Load · {new Date(cut.created).toLocaleString()}
-          </button>
+          </Button>
         )}
       </For>
       <Show when={view()}>
         {(v) => (
           <>
-            <p>
-              Open this folder in the desktop editor to trim, preview and export. Reload after manual
-              edits.
-            </p>
+            <Show
+              when={c.openEditor}
+              fallback={
+                <p>
+                  Open this folder in the desktop editor to trim, preview and export. Reload after manual
+                  edits.
+                </p>
+              }
+            >
+              {(open) => (
+                <Button disabled={c.dirty()} onClick={() => c.run(() => open()(v().folder))}>
+                  Open in timeline
+                </Button>
+              )}
+            </Show>
             <code>{v().folder}</code>
             <pre>{v().source}</pre>
             <Show when={v().source !== v().cut.source}>
-              <button disabled={c.dirty()} onClick={() => load({ op: 'recordCut', ...base() })}>
+              <Button
+                variant="secondary"
+                disabled={c.dirty()}
+                onClick={() => load({ op: 'recordCut', ...base() })}
+              >
                 Record desktop changes
-              </button>
+              </Button>
             </Show>
             <label>
               Shot
-              <select
-                value={c.selected() || ''}
-                onChange={(e) => {
-                  c.pick(e.currentTarget.value);
+              <SelectMenu
+                ariaLabel="Shot"
+                class="mt-1 mb-3"
+                value={c.selected()}
+                placeholder="Select shot"
+                options={c.story().shots.map((s) => ({
+                  value: s.id,
+                  label: `${s.scene} · ${s.id.slice(0, 6)}`,
+                }))}
+                onChange={(value) => {
+                  c.pick(value);
                   preview(undefined);
                 }}
-              >
-                <For each={c.story().shots}>
-                  {(s) => (
-                    <option selected={s.id === c.selected()} value={s.id}>
-                      {s.scene} · {s.id.slice(0, 6)}
-                    </option>
-                  )}
-                </For>
-              </select>
+              />
             </label>
             <label>
               Codex · one numeric clip change
@@ -171,7 +193,8 @@ export function Cut(c: Context & { cuts: CutRecord[] }) {
                 onInput={(e) => say(e.currentTarget.value)}
               />
             </label>
-            <button
+            <Button
+              variant="secondary"
               disabled={c.dirty() || !instruction().trim() || v().source !== v().cut.source}
               onClick={() =>
                 c.run(async () => {
@@ -189,7 +212,7 @@ export function Cut(c: Context & { cuts: CutRecord[] }) {
               }
             >
               Propose clip edit
-            </button>
+            </Button>
             <Show when={proposal()}>
               {(p) => (
                 <>
@@ -197,13 +220,16 @@ export function Cut(c: Context & { cuts: CutRecord[] }) {
                     {p().patch.field} → {p().patch.value}. Fork copies the entry and registered media
                     only.
                   </p>
-                  <button
+                  <Button
+                    variant="secondary"
                     disabled={c.dirty()}
                     onClick={() => load({ op: 'forkCut', ...base(), ...p() })}
                   >
                     Apply in new cut
-                  </button>
-                  <button onClick={() => preview(undefined)}>Reject</button>
+                  </Button>
+                  <Button variant="secondary" onClick={() => preview(undefined)}>
+                    Reject
+                  </Button>
                 </>
               )}
             </Show>
@@ -215,7 +241,8 @@ export function Cut(c: Context & { cuts: CutRecord[] }) {
 }
 export function History(c: Context) {
   const [entries, list] = createSignal<string[]>([]),
-    [old, inspect] = createSignal<Story>();
+    [old, inspect] = createSignal<Story>(),
+    [revision, pickRevision] = createSignal('');
   onMount(() =>
     c.run(async () => {
       list(await c.request({ op: 'history', ...c.base() }));
@@ -231,29 +258,27 @@ export function History(c: Context) {
   return (
     <article>
       <h2>Project revisions</h2>
-      <select
+      <SelectMenu
+        ariaLabel="Compare a revision"
+        class="mt-1 mb-3"
         disabled={c.dirty()}
-        onChange={(e) => {
-          const revision = e.currentTarget.value;
+        value={revision()}
+        placeholder="Compare a revision…"
+        options={entries().map((line) => ({
+          value: line.split(' ')[0],
+          label: `${line.slice(0, 7)} · ${line.slice(line.indexOf(' ') + 1)}`,
+        }))}
+        onChange={(value) => {
+          pickRevision(value);
           inspect(undefined);
-          if (revision)
-            c.run(async () => {
-              const p = await c.request<Project>({ op: 'inspect', ...c.base(), revision });
-              const s = p.stories.find((s) => s.id === c.story().id);
-              if (!s) throw Error('Story did not exist yet');
-              inspect(s);
-            });
+          c.run(async () => {
+            const p = await c.request<Project>({ op: 'inspect', ...c.base(), revision: value });
+            const s = p.stories.find((s) => s.id === c.story().id);
+            if (!s) throw Error('Story did not exist yet');
+            inspect(s);
+          });
         }}
-      >
-        <option value="">Compare a revision…</option>
-        <For each={entries()}>
-          {(line) => (
-            <option value={line.split(' ')[0]}>
-              {line.slice(0, 7)} · {line.slice(line.indexOf(' ') + 1)}
-            </option>
-          )}
-        </For>
-      </select>
+      />
       <Show when={old()}>
         {(s) => (
           <>
@@ -267,7 +292,8 @@ export function History(c: Context) {
                 <pre>{s().script}</pre>
               </div>
             </section>
-            <button
+            <Button
+              variant="secondary"
               disabled={c.dirty()}
               onClick={() => {
                 c.edit({
@@ -280,7 +306,7 @@ export function History(c: Context) {
               }}
             >
               Restore as alternative
-            </button>
+            </Button>
             <For each={s().shots}>
               {(shot) => (
                 <details>
@@ -288,12 +314,13 @@ export function History(c: Context) {
                     {shot.scene} · {shot.id.slice(0, 6)}
                   </summary>
                   <pre>{JSON.stringify(shot, null, 2)}</pre>
-                  <button
+                  <Button
+                    variant="secondary"
                     disabled={c.dirty() || !c.story().shots.some((x) => x.id === shot.id)}
                     onClick={() => restore(shot)}
                   >
                     Restore shot only
-                  </button>
+                  </Button>
                 </details>
               )}
             </For>

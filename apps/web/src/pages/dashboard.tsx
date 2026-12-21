@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { Match, Show, Switch, createEffect, createMemo, createResource, createSignal, onMount } from "solid-js";
 
 import { DashboardAccountView } from "@/components/dashboard/account-view";
@@ -120,6 +120,7 @@ export function DashboardPage() {
 
   onMount(() => fetchMcpStatus().catch(() => { }));
 
+  const navigate = useNavigate();
   const showConnectCard = () => isDesktop() && connectedAgents() === 0;
 
   const backToDashboard = () => {
@@ -151,6 +152,9 @@ export function DashboardPage() {
               <>
                 <DashboardSidebarSection>
                   <DashboardSidebarItem active={view() === "home"} onClick={() => setView("home")} icon="home" label="Home" />
+                  <Show when={isDesktop()}>
+                    <DashboardSidebarItem icon="sidebar-timeline" label="Story workspace" onClick={() => navigate("/workspace")} />
+                  </Show>
                 </DashboardSidebarSection>
                 <DashboardSidebarSection title="Projects">
                   <DashboardSidebarItem active={projectScope().kind === "all" && view() === "projects"} onClick={() => setView("projects")} icon="view-grid" label="All" />

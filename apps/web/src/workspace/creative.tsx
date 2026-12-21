@@ -1,9 +1,13 @@
+import { Button } from '@/components/ui/button';
+import { SelectMenu } from '@/components/ui/select-menu';
+import { TakePreview } from './media';
 import { createSignal, Index, For, Show } from 'solid-js';
 import { Takes } from './review.tsx';
-import { isVideo, inputs } from './model.ts';
-import type { Ask, Proposal, Story, Shot, Snapshot, Command } from './model.ts';
+import { inputs } from '../../../../studio/model.ts';
+import type { Ask, Proposal, Story, Shot, Snapshot, Command } from '../../../../studio/model.ts';
 
 export type Context = {
+  openEditor?: (dir: string) => Promise<void>;
   story: () => Story;
   selected: () => string | null;
   pick: (id: string) => void;
@@ -48,17 +52,24 @@ export function Assistant(c: Context) {
         Codex · {c.story().title} ·{' '}
         {c.story().shots.find((s) => s.id === c.selected())?.scene || 'Script'}
       </small>
-      <select value={mode()} onChange={(e) => setMode(e.currentTarget.value as Ask['mode'])}>
-        <option value="alternatives">Three script alternatives</option>
-        <option value="breakdown">Append shot breakdown</option>
-        <option value="shot">Modify selected shot</option>
-      </select>
+      <SelectMenu
+        ariaLabel="Proposal type"
+        class="mt-1 mb-3"
+        value={mode()}
+        options={[
+          { value: 'alternatives', label: 'Three script alternatives' },
+          { value: 'breakdown', label: 'Append shot breakdown' },
+          { value: 'shot', label: 'Modify selected shot' },
+        ]}
+        onChange={(value) => setMode(value as Ask['mode'])}
+      />
       <textarea
         placeholder="Describe the change…"
         value={instruction()}
         onInput={(e) => say(e.currentTarget.value)}
       />
-      <button
+      <Button
+        variant="secondary"
         disabled={c.dirty() || !instruction().trim()}
         onClick={() =>
           c.run(async () => {
@@ -74,7 +85,7 @@ export function Assistant(c: Context) {
         }
       >
         {c.dirty() ? 'Save before asking' : 'Request proposal'}
-      </button>
+      </Button>
       <Show when={current()}>
         {(p) => (
           <>
@@ -100,10 +111,12 @@ export function Assistant(c: Context) {
               {p().mode === 'shot' ? 'Existing takes are preserved but may become stale. ' : ''}Review
               before saving. No generation will run.
             </p>
-            <button disabled={c.dirty()} onClick={() => apply(p())}>
+            <Button variant="secondary" disabled={c.dirty()} onClick={() => apply(p())}>
               Apply to draft
-            </button>
-            <button onClick={() => preview(undefined)}>Reject</button>
+            </Button>
+            <Button variant="secondary" onClick={() => preview(undefined)}>
+              Reject
+            </Button>
           </>
         )}
       </Show>
@@ -113,7 +126,8 @@ export function Assistant(c: Context) {
 export function Versions(c: Context & { approve: (id: string) => void }) {
   return (
     <>
-      <button
+      <Button
+        variant="secondary"
         onClick={() =>
           c.edit({
             drafts: [
@@ -128,7 +142,7 @@ export function Versions(c: Context & { approve: (id: string) => void }) {
         }
       >
         Fork current script
-      </button>
+      </Button>
       <section>
         <Index each={c.story().drafts}>
           {(d, i) => {
@@ -144,12 +158,13 @@ export function Versions(c: Context & { approve: (id: string) => void }) {
                   value={d().text}
                   onInput={(e) => update(e.currentTarget.value)}
                 />
-                <button
+                <Button
+                  variant="secondary"
                   disabled={c.story().approved === d().id || !d().text.trim()}
                   onClick={() => c.approve(d().id)}
                 >
                   {c.story().approved === d().id ? 'Approved' : 'Approve version'}
-                </button>
+                </Button>
               </div>
             );
           }}
@@ -167,8 +182,11 @@ export function Board(c: Context) {
       <small>
         Planned {total().toFixed(1)}s / target {c.story().duration}s
       </small>
-      <button onClick={() => setWide(!wide())}>{wide() ? 'Grid' : 'Sequence'}</button>
-      <button
+      <Button variant="secondary" onClick={() => setWide(!wide())}>
+        {wide() ? 'Grid' : 'Sequence'}
+      </Button>
+      <Button
+        variant="secondary"
         onClick={() => {
           const id = crypto.randomUUID();
           c.edit({
@@ -196,87 +214,86 @@ export function Board(c: Context) {
         }}
       >
         ＋ Add shot
-      </button>
-      <section classList={{ sequence: wide() }}>
-        <Index each={c.story().shots}>
-          {(s, i) => (
-            <button
-              class="card"
-              classList={{ active: c.selected() === s().id }}
-              onClick={() => c.pick(s().id)}
-            >
-              <small>
-                Shot {i + 1} · {s().duration}s
-              </small>
-              <Show when={approved(s())}>
-                {(t) => (
-                  <>
-                    <Show
-                      when={!isVideo(t().file)}
-                      fallback={
-                        <video
-                          muted
-                          preload="metadata"
-                          src={'/media/' + c.base().project + '/' + t().file}
-                        />
-                      }
-                    >
-                      <img alt="" src={'/media/' + c.base().project + '/' + t().file} />
-                    </Show>
-                    <small>
-                      {inputs(s()) === t().input ? 'Approved' : 'Approved · specification changed'}
-                    </small>
-                  </>
-                )}
-              </Show>
-              {s().scene} · {s().action}
-            </button>
-          )}
-        </Index>
-      </section>
-      <Show when={c.story().shots.find((s) => s.id === c.selected())}>
-        {(shot) => (
-          <article>
-            <h2>Shot details</h2>
-            <section>
-              <For
-                each={
-                  [
-                    'scene',
-                    'camera',
-                    'lighting',
-                    'location',
-                    'characters',
-                    'action',
-                    'narration',
-                    'prompt',
-                    'videoPrompt',
-                  ] as const
-                }
+      </Button>
+      <div class="mt-3 grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section class="!mt-0" classList={{ sequence: wide() }}>
+          <Index each={c.story().shots}>
+            {(s, i) => (
+              <Button
+                variant="secondary"
+                class="workspace-card"
+                classList={{ active: c.selected() === s().id }}
+                onClick={() => c.pick(s().id)}
               >
-                {(field) => (
-                  <label>
-                    {field}
-                    <input
-                      value={shot()[field]}
-                      onInput={(e) => patchShot(c, { [field]: e.currentTarget.value })}
-                    />
-                  </label>
-                )}
-              </For>
-              <label>
-                Seconds
-                <input
-                  type="number"
-                  value={shot().duration}
-                  onInput={(e) => patchShot(c, { duration: +e.currentTarget.value })}
-                />
-              </label>
-            </section>
-            <Takes {...c} shot={shot()} choose={(approvedTake) => patchShot(c, { approvedTake })} />
-          </article>
-        )}
-      </Show>
+                <small>
+                  Shot {i + 1} · {s().duration}s
+                </small>
+                <Show when={approved(s())}>
+                  {(t) => (
+                    <>
+                      <TakePreview thumbnail project={c.base().project} file={t().file} alt="" />
+                      <small>
+                        {inputs(s()) === t().input ? 'Approved' : 'Approved · specification changed'}
+                      </small>
+                    </>
+                  )}
+                </Show>
+                {s().scene} · {s().action}
+              </Button>
+            )}
+          </Index>
+        </section>
+        <Show when={c.story().shots.find((s) => s.id === c.selected())}>
+          {(shot) => (
+            <article class="xl:sticky xl:top-20 xl:max-h-[calc(100vh-8rem)] xl:overflow-auto">
+              <div class="mb-3 flex items-center justify-between">
+                <h2>Shot details</h2>
+                <Button variant="secondary" onClick={() => c.setPage('Production')}>
+                  Generate takes
+                </Button>
+              </div>
+              <section>
+                <For
+                  each={
+                    [
+                      'scene',
+                      'camera',
+                      'lighting',
+                      'location',
+                      'characters',
+                      'action',
+                      'narration',
+                      'prompt',
+                      'videoPrompt',
+                    ] as const
+                  }
+                >
+                  {(field) => (
+                    <label>
+                      {field === 'videoPrompt'
+                        ? 'Video prompt'
+                        : field[0].toUpperCase() + field.slice(1)}
+                      <input
+                        value={shot()[field]}
+                        onInput={(e) => patchShot(c, { [field]: e.currentTarget.value })}
+                      />
+                    </label>
+                  )}
+                </For>
+                <label>
+                  Seconds
+                  <input
+                    type="number"
+                    value={shot().duration}
+                    onInput={(e) => patchShot(c, { duration: +e.currentTarget.value })}
+                  />
+                </label>
+              </section>
+              <Takes {...c} shot={shot()} choose={(approvedTake) => patchShot(c, { approvedTake })} />
+            </article>
+          )}
+        </Show>
+      </div>
     </>
   );
 }

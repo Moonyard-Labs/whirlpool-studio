@@ -1,20 +1,14 @@
 import { createServer } from 'node:http';
-import { createReadStream, statSync, readFileSync, mkdirSync, rmdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { createReadStream, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { timeline } from './timeline.ts';
-import { Comfy, processJob } from './comfy.ts';
-import { propose } from './agent.ts';
-import { Store } from './store.ts';
-import { assetName, command } from './model.ts';
+import { createWorkspace } from './service.ts';
+import { assetName } from './model.ts';
 const port = Number(process.env.PORT || 4321),
   host = '127.0.0.1:' + port;
-const running = new Set<string>();
-const comfy = new Comfy(process.env.COMFY_URL || 'http://127.0.0.1:8188', process.env.COMFY_TOKEN);
-const db = new Store(process.env.WHIRLPOOL_HOME || join(homedir(), 'Whirlpool'));
-const lock = join(db.root, '.studio-lock');
-mkdirSync(lock);
-process.on('exit', () => rmdirSync(lock));
+const serveHost = process.env.STUDIO_TAILSCALE_HOST;
+const serveUser = process.env.STUDIO_TAILSCALE_USER;
+const edits = new URL('../node_modules/.whirlpool/edits.mjs', import.meta.url).href;
+const { db, execute } = createWorkspace((await import(edits)).applyEdits);
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.once(sig, () => process.exit());
 createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -22,7 +16,23 @@ createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const url = req.url || '';
   try {
-    if (req.headers.host !== host) throw Error('Use http://' + host);
+    // Tailscale Serve strips client identity headers and injects its authenticated login.
+    // Keep this listener loopback-only; never expose it via an arbitrary reverse proxy.
+    const local = req.headers.host === host && !req.headers['x-forwarded-for'];
+    if (
+      !local &&
+      !(
+        serveHost &&
+        serveUser &&
+        req.headers.host === serveHost &&
+        req.headers['tailscale-user-login'] === serveUser
+      )
+    ) {
+      res.writeHead(403);
+      res.end('Studio access denied');
+      return;
+    }
+    const origin = local ? 'http://' + host : 'https://' + serveHost;
     if (req.method === 'GET' && url.startsWith('/media/')) {
       const [, , key, name] = url.split('/');
       const file = assetName.parse(name),
@@ -62,18 +72,29 @@ createServer(async (req, res) => {
       stream.pipe(res);
       return;
     }
-    if (req.method === 'GET' && (url === '/' || /^\/assets\/[\w.-]+\.(css|js)$/.test(url))) {
+    if (
+      req.method === 'GET' &&
+      (url === '/' || url === '/mark.svg' || /^\/assets\/[\w.-]+\.(css|js|ttf)$/.test(url))
+    ) {
       res.setHeader(
         'Content-Type',
-        url === '/' ? 'text/html' : url.endsWith('.css') ? 'text/css' : 'text/javascript',
+        url === '/'
+          ? 'text/html'
+          : url.endsWith('.ttf')
+            ? 'font/ttf'
+            : url === '/mark.svg'
+              ? 'image/svg+xml'
+              : url.endsWith('.css')
+                ? 'text/css'
+                : 'text/javascript',
       );
-      res.end(readFileSync(join('node_modules/.whirlpool', url === '/' ? 'index.html' : url)));
+      res.end(readFileSync(join('node_modules/.whirlpool', url === '/' ? 'workspace.html' : url)));
       return;
     }
     if (
       req.method !== 'POST' ||
       url !== '/api' ||
-      req.headers.origin !== 'http://' + host ||
+      req.headers.origin !== origin ||
       req.headers['content-type'] !== 'application/json'
     )
       throw Error('Invalid request');
@@ -83,26 +104,7 @@ createServer(async (req, res) => {
       if ((size += part.length) > 96000000) throw Error('Request too large');
       parts.push(part);
     }
-    const c = command.parse(JSON.parse(Buffer.concat(parts).toString()));
-    if ('project' in c && running.has(c.project) && c.op !== 'open')
-      throw Error('Generation request in progress; retry when finished');
-    let result;
-    if (c.op === 'submit' || c.op === 'refresh' || c.op === 'cancel') {
-      running.add(c.project);
-      try {
-        result = await processJob(db, comfy, c);
-      } finally {
-        running.delete(c.project);
-      }
-    } else if (
-      c.op === 'readCut' ||
-      c.op === 'recordCut' ||
-      c.op === 'suggestCut' ||
-      c.op === 'forkCut' ||
-      c.op === 'compose'
-    ) {
-      result = await timeline(db, c);
-    } else result = c.op === 'propose' ? await propose(c.ask, db.current(c.project, c.head)) : db.run(c);
+    const result = await execute(JSON.parse(Buffer.concat(parts).toString()));
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(result));
   } catch (e) {

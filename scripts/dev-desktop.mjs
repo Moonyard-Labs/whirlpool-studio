@@ -189,4 +189,10 @@ try {
 console.log("[dev:desktop] building desktop app…");
 npm(["run", "build", "--workspace=@diffusionstudio/desktop"]);
 console.log("[dev:desktop] starting desktop app…");
+const studioEnv = join(ROOT, ".env.studio.local");
+try {
+  process.loadEnvFile(studioEnv);
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
 run("desktop", "electron-forge", ["start"], join(ROOT, "apps", "desktop"));

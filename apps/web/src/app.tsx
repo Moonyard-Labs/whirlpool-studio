@@ -24,6 +24,7 @@ import { ProjectPage } from '@/pages/project';
 import { LoginPage } from '@/pages/login';
 import { AuthCallbackPage } from '@/pages/auth-callback';
 import { NotFoundPage } from '@/pages/not-found';
+import { WorkspacePage } from '@/workspace/desktop';
 import { DashboardPage } from '@/pages/dashboard';
 
 function AuthGate(props: { children: JSX.Element }) {
@@ -117,6 +118,7 @@ function App() {
     >
       <Route path="/auth/callback" component={AuthCallbackPage} />
       <Route path="/" component={() => <AuthGate><DashboardPage /></AuthGate>} />
+      <Route path="/workspace" component={() => <AuthGate><WorkspacePage /></AuthGate>} />
       <Route path="/projects/*ref" component={() => <AuthGate><ProjectPage /></AuthGate>} />
       <Route path="*404" component={NotFoundPage} />
     </RouterComponent>

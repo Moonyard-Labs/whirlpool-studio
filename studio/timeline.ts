@@ -9,25 +9,17 @@ import {
 } from 'node:fs';
 import { structured } from './agent.ts';
 import { compose, hash } from './media.ts';
-import { timing, assetName, type Command, type Snapshot, type CutRecord } from './model.ts';
+import { timing, assetName, type Command, type Snapshot, type CutRecord, type CutView } from './model.ts';
 import type { Store } from './store.ts';
 
 export type CutAction = Extract<
   Command,
   { op: 'readCut' | 'recordCut' | 'suggestCut' | 'forkCut' | 'compose' }
 >;
-export type CutView = {
-  folder: string;
-  cut: CutRecord;
-  source: string;
-  digest: string;
-  snapshot: Snapshot;
-};
-const edits = new URL('../node_modules/.whirlpool/edits.mjs', import.meta.url).href;
 export async function timeline(
   db: Store,
   c: CutAction,
-  writer?: typeof import('../apps/desktop/src/edit').applyEdits,
+  writer: typeof import('../apps/desktop/src/edit').applyEdits,
 ) {
   const p = db.current(c.project, c.head);
   const root = realpathSync(db.dir(p.id));
@@ -76,11 +68,9 @@ export async function timeline(
     );
   if (source !== cut.source) throw Error('Record desktop edits before forking');
   const dest = join(root, 'cuts', crypto.randomUUID());
-  const apply =
-    writer || ((await import(edits)).applyEdits as typeof import('../apps/desktop/src/edit').applyEdits);
   mkdirSync(dest);
   writeFileSync(join(dest, 'index.tsx'), source, { flag: 'wx' });
-  const result = await apply({ dir: dest }, [
+  const result = await writer({ dir: dest }, [
     { kind: 'set', source: 'index.tsx:' + target, props: { [c.patch.field]: c.patch.value } },
   ]);
   if (result.skipped.length) throw Error('Target no longer editable in this cut');

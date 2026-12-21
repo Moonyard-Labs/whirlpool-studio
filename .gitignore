@@ -40,3 +40,9 @@ out/
 skills-lock.json
 .agents
 .claude
+
+# Local redeploy hook/scripts and profiling output
+.githooks/
+scripts/install-studio-hook.mjs
+scripts/studio-refresh.mjs
+*.profraw

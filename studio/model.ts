@@ -182,6 +182,7 @@ export function validateStory(s: Story) {
 export const base = z.object({ project: id, head: z.string().regex(/^[0-9a-f]{40,64}$/) });
 export const command = z.discriminatedUnion('op', [
   z.object({ op: z.literal('list') }),
+  z.object({ op: z.literal('checkComfy') }),
   z.object({ op: z.literal('create'), title, sample: z.boolean().optional() }),
   z.object({ op: z.literal('open'), project: id }),
   base.extend({ op: z.literal('add'), title }),
@@ -189,7 +190,7 @@ export const command = z.discriminatedUnion('op', [
   base.extend({ op: z.literal('propose'), ask }),
   base.extend({ op: z.literal('history') }),
   base.extend({ op: z.literal('submit'), story: id, shot: id, workflow }),
-  base.extend({ op: z.enum(['refresh', 'cancel']), job: id }),
+  base.extend({ op: z.enum(['refresh', 'cancel', 'abandon']), job: id }),
   base.extend({
     op: z.literal('attach'),
     story: id,
@@ -216,3 +217,11 @@ export const command = z.discriminatedUnion('op', [
   base.extend({ op: z.literal('inspect'), revision: base.shape.head }),
 ]);
 export type Command = z.infer<typeof command>;
+
+export type CutView = {
+  folder: string;
+  cut: CutRecord;
+  source: string;
+  digest: string;
+  snapshot: Snapshot;
+};

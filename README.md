@@ -8,11 +8,11 @@
 
 Whirlpool Studio takes a story from premise to editable cut. Write and compare script drafts, break an approved script into shots, and review image and video takes before assembling them into a composition. Each project keeps its own Git history, so you can revisit creative decisions without overwriting the current cut.
 
-**Status:** Whirlpool Studio is in active development. Writing, storyboarding, take review, and cut assembly run in the browser. Graphical timeline editing, composition playback, and final export require the separate desktop editor. The browser workspace is designed for one trusted local operator, not shared or public hosting.
+**Status:** Whirlpool Studio is in active development. Desktop and browser share one story workspace for writing, storyboarding, generation, take review and cut assembly. Desktop also provides the graphical timeline, composition playback and final export. The browser workspace is designed for one trusted local operator, not shared or public hosting.
 
 ## Quick start
 
-The optional desktop editor companion is available in [GitHub beta releases](https://github.com/Moonyard-Labs/whirlpool-studio/releases) for Apple Silicon macOS and Windows x64. See [how desktop updates work](docs/RELEASING.md).
+Previously packaged desktop builds are available in [GitHub beta releases](https://github.com/Moonyard-Labs/whirlpool-studio/releases) for Apple Silicon macOS and Windows x64. See [how desktop updates work](docs/RELEASING.md).
 
 You’ll need Git, npm, Node.js 24.12+ (tested on Node.js 26), and a Chromium-based browser.
 
@@ -25,12 +25,18 @@ npm run studio
 
 Open [http://127.0.0.1:4321](http://127.0.0.1:4321). No account, `.env` file, or external model service is needed for the sample workflow.
 
+### Integrated desktop workflow (source build)
+
+Follow the [desktop setup](docs/DEVELOPMENT.md) and run `npm run dev`. Sign in and select **Story workspace** on the dashboard. After building a composition in **Edit**, choose **Open in timeline**. In the editor's Assets panel, **Import story take** copies a saved alternative into the current folder without changing approval. Use **Back to story workspace** in the project menu to return.
+
+Use one host at a time for a given workspace directory. Quit the desktop app or stop the browser server before switching hosts. The browser does not need a desktop sign-in.
+
 ### Go from sample story to cut
 
 1. On an empty workspace, click **Try sample project** and open its story.
 2. In **Storyboard**, select a shot and click **Mock · add test card**. Click **Approve take**, then **Save revision**.
 3. Click **Mock · zoom** to turn the approved image into a short WebM. Preview it, approve it, and save again. These are test fixtures, not AI-generated media.
-4. In **Edit**, click **Build desktop composition**. Whirlpool shows the path to a new folder with an editable `index.tsx`. Open that folder in the desktop editor to trim, preview, or export. Building another cut leaves the existing folder intact.
+4. In **Edit**, click **Build desktop composition**. Whirlpool shows the path to a new folder with an editable `index.tsx`. In desktop, select **Open in timeline**. From the browser, open that folder in the desktop editor to trim, preview, or export. Building another cut leaves the existing folder intact.
 
 ## What you can do
 
@@ -44,6 +50,7 @@ Open [http://127.0.0.1:4321](http://127.0.0.1:4321). No account, `.env` file, or
 
 ## Optional integrations
 
+- **MCP agents** can be attached to the desktop story workspace from its **MCP** page. Toggle installed agents such as Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf or OpenCode to write the app’s local MCP entry into their configs, or copy the server URL for another client. The browser workspace explains that setup lives in the desktop app.
 - **Codex** can propose alternate scripts, shot breakdowns, and focused edits. Install and sign in to the Codex CLI to use it. Requests send story or cut context to the configured Codex service; proposals are reviewed before they’re applied. See [Codex proposals](docs/AGENT_TOOLS.md).
 - **ComfyUI** can generate takes from your own API-format workflows. The default endpoint is `http://127.0.0.1:8188`; set `COMFY_URL` to use another private endpoint. See [generation setup and job recovery](docs/GENERATION_PIPELINES.md).
 

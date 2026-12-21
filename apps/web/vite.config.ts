@@ -22,6 +22,11 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    build: mode === 'workspace' ? {
+      outDir: resolve(__dirname, '../../node_modules/.whirlpool'),
+      emptyOutDir: true,
+      rollupOptions: { input: resolve(__dirname, 'workspace.html') },
+    } : {},
     plugins: [
       solid(),
       tailwindcss(),
