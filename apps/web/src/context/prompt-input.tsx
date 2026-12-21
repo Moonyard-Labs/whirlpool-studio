@@ -2,7 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { createContext, createSignal, useContext } from "solid-js";
+import { createContext, createEffect, createSignal, useContext } from "solid-js";
+import { useAuth } from "@/context/auth";
+import { showSignIn } from "@/pages/login";
 import type { JSX } from "solid-js";
 import type { GenerationConfig } from "@/components/genai/types";
 
@@ -17,10 +19,23 @@ type PromptInputContextValue = {
 const PromptInputContext = createContext<PromptInputContextValue>();
 
 export function PromptInputProvider(props: { children: JSX.Element }) {
-  const [promptInputOpen, setOpen] = createSignal(false);
+  const auth = useAuth();
+  const [open, setOpen] = createSignal(false);
+  const promptInputOpen = () => auth.isAuthenticated() && open();
   const [promptInputConfig, setPromptInputConfig] = createSignal<GenerationConfig | undefined>();
 
+  createEffect(() => {
+    if (!auth.isAuthenticated()) {
+      setOpen(false);
+      setPromptInputConfig(undefined);
+    }
+  });
+
   const openPromptInput = (config?: GenerationConfig) => {
+    if (!auth.isAuthenticated()) {
+      showSignIn();
+      return;
+    }
     setPromptInputConfig(config);
     setOpen(true);
   };

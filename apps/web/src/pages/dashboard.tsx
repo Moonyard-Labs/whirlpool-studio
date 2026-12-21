@@ -26,6 +26,9 @@ import {
   DashboardSidebarUser,
 } from "@/components/dashboard/sidebar";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/auth";
+import { showSignIn } from "@/pages/login";
 import { useFullscreenState } from "@/hooks/use-fullscreen-state";
 import { connectedAgents, fetchMcpStatus } from "@/lib/mcp";
 import {
@@ -71,7 +74,21 @@ function isSettingsView(view: DashboardView): boolean {
   return SETTINGS_VIEWS.includes(view);
 }
 
+function CloudAccountRequired() {
+  const auth = useAuth();
+  return (
+    <Show when={!auth.isLoading()}>
+      <div class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <h1 class="text-sm font-450">Sign in to use cloud features</h1>
+        <p class="text-xs text-muted-foreground">You can keep working on local projects without an account.</p>
+        <Button onClick={showSignIn}>Sign in or sign up</Button>
+      </div>
+    </Show>
+  );
+}
+
 export function DashboardPage() {
+  const auth = useAuth();
   const [params, setParams] = useSearchParams();
   const isFullscreen = useFullscreenState();
 
@@ -196,14 +213,14 @@ export function DashboardPage() {
           <Match when={view() === "projects" || view() === "drafts"}>
             <DashboardProjectsView scope={projectScope()} />
           </Match>
-          <Match when={view() === "ai-credits"}>
-            <DashboardAiCreditsView />
-          </Match>
-          <Match when={view() === "billing"}>
-            <DashboardBillingView />
-          </Match>
-          <Match when={view() === "account"}>
-            <DashboardAccountView />
+          <Match when={view() === "ai-credits" || view() === "billing" || view() === "account"}>
+            <Show when={auth.isAuthenticated()} fallback={<CloudAccountRequired />}>
+              <Switch>
+                <Match when={view() === "ai-credits"}><DashboardAiCreditsView /></Match>
+                <Match when={view() === "billing"}><DashboardBillingView /></Match>
+                <Match when={view() === "account"}><DashboardAccountView /></Match>
+              </Switch>
+            </Show>
           </Match>
           <Match when={view() === "settings"}>
             <DashboardSettingsView />

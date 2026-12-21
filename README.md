@@ -27,7 +27,7 @@ Open [http://127.0.0.1:4321](http://127.0.0.1:4321). No account, `.env` file, or
 
 ### Integrated desktop workflow (source build)
 
-Follow the [desktop setup](docs/DEVELOPMENT.md) and run `npm run dev`. Sign in and select **Story workspace** on the dashboard. After building a composition in **Edit**, choose **Open in timeline**. In the editor's Assets panel, **Import story take** copies a saved alternative into the current folder without changing approval. Use **Back to story workspace** in the project menu to return.
+Follow the [desktop setup](docs/DEVELOPMENT.md) and run `npm run dev`. Select **Story workspace** on the dashboard; no account is needed for local projects, editing or export. Sign in from **Settings & sign-in → Account** for [Diffusion Studio cloud features](docs/CLOUD_FEATURES.md). After building a composition in **Edit**, choose **Open in timeline**. In the editor's Assets panel, **Import story take** copies a saved alternative into the current folder without changing approval. Use **Back to story workspace** in the project menu to return.
 
 Use one host at a time for a given workspace directory. Quit the desktop app or stop the browser server before switching hosts. The browser does not need a desktop sign-in.
 

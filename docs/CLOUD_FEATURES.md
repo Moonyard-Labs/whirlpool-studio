@@ -1,6 +1,6 @@
 # Cloud features and sign-in
 
-Electron currently gates the dashboard, story workspace and project editor behind Diffusion Studio sign-in (`apps/web/src/app.tsx`). The local Chromium workspace (`npm run studio`) needs no Diffusion Studio account for writing, importing media, mock generation or preparing a cut. It does not host the graphical timeline. See [Development](DEVELOPMENT.md) for local setup.
+Electron opens the dashboard, story workspace and project editor without a Diffusion Studio account. Use **Settings & sign-in → Account** on the dashboard or **Sign in** in the project menu for cloud features. The standard non-Electron editor continues to require sign-in. The separate local Chromium workspace (`npm run studio`) needs no Diffusion Studio account for writing, importing media, mock generation or preparing a cut. It does not host the graphical timeline. See [Development](DEVELOPMENT.md) for local setup.
 
 ## Diffusion Studio account features
 
@@ -11,7 +11,7 @@ Electron currently gates the dashboard, story workspace and project editor behin
 | Hosted AI generation: model catalog and estimates, asset uploads, job submission, polling, cancellation, and history (including asset inspection and reusing settings) | `apps/web/src/components/genai/`, `apps/web/src/lib/jobs.ts`, `apps/web/src/lib/uploads.ts`, `apps/web/src/dapi/handlers/generate.ts` |
 | Hosted media processing through the editor API, including transcription and audio analysis | `apps/web/src/dapi/handlers/transcribe.ts`, `apps/web/src/dapi/handlers/listen.ts`, `apps/web/src/dapi/lib/remote.ts` |
 
-Keep account operations and paid cloud calls authenticated by the service. The v2 API client (`apps/web/src/lib/api.ts`) attaches the Supabase access token when available; the client and route visibility are not substitutes for server-side authorization. Review direct API callers, background requests, and CLI/MCP entry points as well as visible controls when changing sign-in behavior.
+Keep account operations and paid cloud calls authenticated by the service. The v2 API client (`apps/web/src/lib/api.ts`) requires a Supabase access token before sending cloud requests. The separate telemetry client does not. The client and route visibility are not substitutes for server-side authorization. Review direct API callers, background requests, and CLI/MCP entry points as well as visible controls when changing sign-in behavior.
 
 ## Separate service credentials and network traffic
 
