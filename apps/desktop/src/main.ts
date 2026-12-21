@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { registerWorkspace } from "./workspace";
+import { registerWorkspace, executeWorkspace } from "./workspace";
 import { app, BrowserWindow, nativeImage, session, shell } from "electron";
 import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
@@ -159,6 +159,7 @@ function docsDir(): string | null {
 // The MCP server agents and the diffusion CLI talk to. Started once the app is
 // ready; renderer tools create the window when there is none.
 const dapi = new DapiServer({
+  executeWorkspace,
   version: app.getVersion(),
   logs: () => logBuffer,
   docsDir: docsDir(),

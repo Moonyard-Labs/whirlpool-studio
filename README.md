@@ -67,3 +67,9 @@ Run `npm run studio:check` for type checks and tests covering the local workspac
 ## License
 
 Source code is licensed under the [Mozilla Public License 2.0](LICENSE), subject to the notices in individual files.
+
+### Movie production with Claude and other agents
+
+Open **Production** to edit shared story memory, reusable prompts, narrator and mix notes, caption direction and the next session’s handoff. Append prompts from saved ComfyUI API JSON files, edit the shot prompts, then **Save revision**. Use **Reload revision** after an agent saves. The notebook is scoped to a story. It does not read private chat transcripts.
+
+The desktop MCP server includes five movie tools. For the browser host, keep `npm run studio` running and [configure the stdio bridge](docs/DEVELOPMENT.md#movie-mcp). Both hosts support [Klein keyframes, reference edits and LTX motion](docs/GENERATION_PIPELINES.md#movie-presets).

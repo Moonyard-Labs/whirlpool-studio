@@ -48,7 +48,7 @@ for (const mode of ['normal', 'pending', 'history', 'missing', 'ambiguous', 'rej
           JSON.stringify({
             remote: {
               outputs: {
-                3: { gifs: [{ filename: 'cut.mp4', type: 'output' }] },
+                3: { gifs: [{ filename: 'input.mp4', type: 'input' }, { filename: 'cut.mp4', type: 'output' }] },
               },
             },
           }),

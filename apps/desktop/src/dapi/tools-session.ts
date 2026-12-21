@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { registerMovieTools, type Execute } from "../../../../studio/movie-mcp.ts";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { toolJsonSchemas, tools } from "@diffusionstudio/dapi";
 import { present, toCallToolResult, toErrorResult } from "./present";
@@ -23,7 +24,8 @@ export type ToolRunner = (tool: GenericTool, args: unknown, signal: AbortSignal)
  * clients get instead is the same schema in 2020-12 (see `toolJsonSchemas`);
  * `tools/call` and the validation behind it stay the SDK's.
  */
-export function serveCatalog(session: McpServer, run: ToolRunner): void {
+export function serveCatalog(session: McpServer, run: ToolRunner, execute?: Execute): void {
+  const movie = execute ? registerMovieTools(session, execute) : [];
   for (const tool of tools) {
     session.registerTool(
       tool.name,
@@ -39,6 +41,6 @@ export function serveCatalog(session: McpServer, run: ToolRunner): void {
     );
   }
   session.server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: tools.map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, ...toolJsonSchemas(tool) })),
+    tools: [...tools.map((tool) => ({ name: tool.name, title: tool.title, description: tool.description, ...toolJsonSchemas(tool) })), ...movie],
   }));
 }

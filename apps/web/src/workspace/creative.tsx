@@ -19,7 +19,7 @@ export type Context = {
   setPage: (page: string) => void;
   accept: (s: Snapshot) => void;
 };
-function patchShot(c: Context, partial: Partial<Shot>) {
+export function patchShot(c: Context, partial: Partial<Shot>) {
   c.edit({ shots: c.story().shots.map((s) => (s.id === c.selected() ? { ...s, ...partial } : s)) });
 }
 export function Assistant(c: Context) {

@@ -1,0 +1,432 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+      "type": "ltxv",
+      "device": "default"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ltx-2.5-video-vae-bf16.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "ltx-2.5-audio-vae-bf16.safetensors"
+    }
+  },
+  "6": {
+    "class_type": "LatentUpscaleModelLoader",
+    "inputs": {
+      "model_name": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
+    }
+  },
+  "p": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": ""
+    }
+  },
+  "n": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "2",
+        0
+      ],
+      "text": "blurry, distorted face, jitter, flicker, watermark, subtitles, text overlay, low quality, morphing, extra limbs, extra bottles appearing"
+    }
+  },
+  "c": {
+    "class_type": "LTXVConditioning",
+    "inputs": {
+      "positive": [
+        "p",
+        0
+      ],
+      "negative": [
+        "n",
+        0
+      ],
+      "frame_rate": 24.0
+    }
+  },
+  "v": {
+    "class_type": "EmptyLTXVLatentVideo",
+    "inputs": {
+      "width": 352,
+      "height": 640,
+      "length": 73,
+      "batch_size": 1
+    }
+  },
+  "a": {
+    "class_type": "LTXVEmptyLatentAudio",
+    "inputs": {
+      "frames_number": 73,
+      "frame_rate": 24.0,
+      "batch_size": 1,
+      "audio_vae": [
+        "5",
+        0
+      ]
+    }
+  },
+  "f": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "fs": {
+    "class_type": "ImageScale",
+    "inputs": {
+      "image": [
+        "f",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "width": 704,
+      "height": 1280,
+      "crop": "center"
+    }
+  },
+  "fp": {
+    "class_type": "LTXVPreprocess",
+    "inputs": {
+      "image": [
+        "fs",
+        0
+      ],
+      "img_compression": 18
+    }
+  },
+  "Ai": {
+    "class_type": "LTXVImgToVideoInplace",
+    "inputs": {
+      "vae": [
+        "4",
+        0
+      ],
+      "image": [
+        "fp",
+        0
+      ],
+      "latent": [
+        "v",
+        0
+      ],
+      "strength": 0.9,
+      "bypass": false
+    }
+  },
+  "Ac": {
+    "class_type": "LTXVConcatAVLatent",
+    "inputs": {
+      "video_latent": [
+        "Ai",
+        0
+      ],
+      "audio_latent": [
+        "a",
+        0
+      ]
+    }
+  },
+  "Ad": {
+    "class_type": "LTXVDualCFGGuider",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "c",
+        0
+      ],
+      "negative": [
+        "c",
+        1
+      ],
+      "video_cfg": 1,
+      "audio_cfg": 1
+    }
+  },
+  "Ar": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 1001
+    }
+  },
+  "Ak": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler_ancestral"
+    }
+  },
+  "Am": {
+    "class_type": "ManualSigmas",
+    "inputs": {
+      "sigmas": "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
+    }
+  },
+  "Ax": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "Ar",
+        0
+      ],
+      "guider": [
+        "Ad",
+        0
+      ],
+      "sampler": [
+        "Ak",
+        0
+      ],
+      "sigmas": [
+        "Am",
+        0
+      ],
+      "latent_image": [
+        "Ac",
+        0
+      ]
+    }
+  },
+  "As": {
+    "class_type": "LTXVSeparateAVLatent",
+    "inputs": {
+      "av_latent": [
+        "Ax",
+        0
+      ]
+    }
+  },
+  "Ao": {
+    "class_type": "LTXVCropGuides",
+    "inputs": {
+      "positive": [
+        "c",
+        0
+      ],
+      "negative": [
+        "c",
+        1
+      ],
+      "latent": [
+        "As",
+        0
+      ]
+    }
+  },
+  "up": {
+    "class_type": "LTXVLatentUpsampler",
+    "inputs": {
+      "samples": [
+        "Ao",
+        2
+      ],
+      "upscale_model": [
+        "6",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ]
+    }
+  },
+  "Bi": {
+    "class_type": "LTXVImgToVideoInplace",
+    "inputs": {
+      "vae": [
+        "4",
+        0
+      ],
+      "image": [
+        "fp",
+        0
+      ],
+      "latent": [
+        "up",
+        0
+      ],
+      "strength": 1.0,
+      "bypass": false
+    }
+  },
+  "Bc": {
+    "class_type": "LTXVConcatAVLatent",
+    "inputs": {
+      "video_latent": [
+        "Bi",
+        0
+      ],
+      "audio_latent": [
+        "As",
+        1
+      ]
+    }
+  },
+  "Bd": {
+    "class_type": "LTXVDualCFGGuider",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "Ao",
+        0
+      ],
+      "negative": [
+        "Ao",
+        1
+      ],
+      "video_cfg": 1,
+      "audio_cfg": 1
+    }
+  },
+  "Br": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 1002
+    }
+  },
+  "Bk": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler_ancestral"
+    }
+  },
+  "Bm": {
+    "class_type": "ManualSigmas",
+    "inputs": {
+      "sigmas": "0.85, 0.7250, 0.4219, 0.0"
+    }
+  },
+  "Bx": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "Br",
+        0
+      ],
+      "guider": [
+        "Bd",
+        0
+      ],
+      "sampler": [
+        "Bk",
+        0
+      ],
+      "sigmas": [
+        "Bm",
+        0
+      ],
+      "latent_image": [
+        "Bc",
+        0
+      ]
+    }
+  },
+  "Bs": {
+    "class_type": "LTXVSeparateAVLatent",
+    "inputs": {
+      "av_latent": [
+        "Bx",
+        0
+      ]
+    }
+  },
+  "Bo": {
+    "class_type": "LTXVCropGuides",
+    "inputs": {
+      "positive": [
+        "Ao",
+        0
+      ],
+      "negative": [
+        "Ao",
+        1
+      ],
+      "latent": [
+        "Bs",
+        0
+      ]
+    }
+  },
+  "d": {
+    "class_type": "VAEDecodeTiled",
+    "inputs": {
+      "samples": [
+        "Bo",
+        2
+      ],
+      "vae": [
+        "4",
+        0
+      ],
+      "tile_size": 512,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 16
+    }
+  },
+  "au": {
+    "class_type": "LTXVAudioVAEDecode",
+    "inputs": {
+      "samples": [
+        "Bs",
+        1
+      ],
+      "audio_vae": [
+        "5",
+        0
+      ]
+    }
+  },
+  "cv": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "images": [
+        "d",
+        0
+      ],
+      "audio": [
+        "au",
+        0
+      ],
+      "fps": 24.0
+    }
+  },
+  "sv": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "video": [
+        "cv",
+        0
+      ],
+      "filename_prefix": "whirlpool/ltx-motion",
+      "format": "auto",
+      "format.codec": "auto"
+    }
+  }
+}

@@ -24,6 +24,7 @@ import type { RendererHost } from "./renderer-calls";
 const SERVER_NAME = "diffusion";
 
 export type DapiServerDeps = {
+  executeWorkspace?: (command: unknown) => Promise<unknown>;
   version: string;
   /** The app's console buffer, for `logs` and `report`. */
   logs(): LogEntry[];
@@ -125,7 +126,7 @@ export class DapiServer {
           duration_ms: Math.round(performance.now() - startedAt),
         });
       }
-    });
+    }, this.deps.executeWorkspace);
     return session;
   }
 

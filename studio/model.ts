@@ -38,9 +38,29 @@ export function isVideo(file: string) {
   return /\.(webm|mp4)$/.test(file);
 }
 export type Shot = z.infer<typeof shotSchema>;
+const note = z.string().max(16000);
+export const notebook = z.strictObject({
+  library: note.optional(),
+  memory: note,
+  style: note,
+  voice: note,
+  foley: note,
+  edit: note,
+  handoff: note,
+});
+export const shortDefaults = {
+  library: '',
+  memory: '',
+  style: 'Keep character identity and prop scale consistent. Name each reference and what stays still. One action per clip.',
+  voice: 'Wise captain · en-gb · Kokoro bm_george 50%, bm_lewis 35%, am_santa 15% · pitch 0.93 · speed 0.88. Audition and verify wording.',
+  foley: 'No speech, no voices, no music. Regenerate effects after retiming. Duck by half under speech. Mix near −18 LUFS.',
+  edit: '1080×1920 · 30 fps. Keep speech and comic beats at 1×. Close gaps over 180 ms to 100 ms. Highlight spoken words yellow using voice-only timestamps. Check captions, freezes, black frames and loudness.',
+  handoff: '',
+};
 export const storySchema = z.strictObject({
   id,
   title,
+  production: notebook.optional(),
   series: z.string().max(160),
   premise: z.string().max(30000),
   duration: z.int().min(1).max(86400),
@@ -51,6 +71,7 @@ export const storySchema = z.strictObject({
   shots: z.array(shotSchema),
 });
 export const workflow = z.strictObject({
+  imageEdit: z.literal(true).optional(),
   graph: z.record(
     z.string(),
     z.object({ class_type: z.string(), inputs: z.record(z.string(), z.unknown()) }).passthrough(),

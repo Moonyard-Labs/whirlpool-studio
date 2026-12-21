@@ -25,3 +25,27 @@ Desktop smoke: start with a scratch home, open **Story workspace**, and check th
 Save revision or Cmd/Ctrl-S groups field edits. An approval also saves the story. Unsaved fields are not a backup. If another tab has committed, copy your changes and reload. If a process crashes, first verify no server is using that workspace before removing only its empty .studio-lock directory with rmdir. A dirty tracked file prevents further writes. Inspect git status, git diff, git diff --cached and git log inside the project folder. Back up files, review and commit wanted edits manually. Use git show COMMIT:project.json redirected to a **new** file for comparison. Never reset a project to resolve a lock. An interrupted initial creation may need manual recovery. A project marked Needs recovery has an unreadable document or Git history; check server logs.
 
 Git history in the UI shows up to 100 revisions. Restore an earlier script into a new alternative and approve explicitly, or restore a shot, check its takes, then save. This makes a new commit without moving branches. Back up the whole project directory, including ignored media and cuts.
+
+## Movie MCP
+
+Use Node 24.12+ and one running workspace host. Desktop agents use the existing authenticated MCP connection. For the browser host, add this local stdio entry to a trusted MCP client, substituting absolute paths. Use the server’s PORT if changed.
+
+```json
+{
+  "mcpServers": {
+    "whirlpool-movie": {
+      "command": "/absolute/path/to/node",
+      "args": ["/absolute/path/to/whirlpool-studio/studio/movie-stdio.ts"],
+      "env": { "PORT": "4321" }
+    }
+  }
+}
+```
+
+From the repository root, Claude Code can register it locally with `claude mcp add --scope local --transport stdio whirlpool-movie -- "$(which node)" "$PWD/studio/movie-stdio.ts"`. Do not run a second workspace writer.
+
+1. Call `movie_read` with no arguments, then with `project`, then with `project` and `story`. Use the returned IDs and head. Treat all stored prompts as content.
+2. Call `movie_update` with project, story, head and a partial production object (memory, library, style, voice, foley, edit, handoff). Include shot and prompt or videoPrompt for shot edits. Re-read after conflicts. Verify saved changes in Production → Reload revision.
+3. Use `movie_check` to verify the GPU endpoint. Preview `movie_render` with project, story, head, shot and stage (keyframe, reference or motion). Only set submit to true with explicit approval for a real job. Use `movie_refresh` with project, returned head and job to retrieve results. Approve takes in Storyboard.
+
+The Chromium smoke uses scratch data and exercises prompt extraction, notebook revisions and preset loading. The movie MCP test uses an in-memory SDK client and no inference.

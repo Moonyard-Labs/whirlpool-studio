@@ -15,9 +15,9 @@ const file = z.object({
   type: z.literal('output'),
 });
 const output = z.object({
-  images: z.array(file).optional(),
-  gifs: z.array(file).optional(),
-  videos: z.array(file).optional(),
+  images: z.array(z.unknown()).optional(),
+  gifs: z.array(z.unknown()).optional(),
+  videos: z.array(z.unknown()).optional(),
 });
 const history = z.object({
   status: z.object({ status_str: z.string() }).optional(),
@@ -99,7 +99,7 @@ export class Comfy {
       target[key] = value;
     };
     const shot = JSON.parse(j.input);
-    set(j.graph.prompt, j.reference ? shot.videoPrompt : shot.prompt);
+    set(j.graph.prompt, j.reference && !j.graph.imageEdit ? shot.videoPrompt : shot.prompt);
     if (!Object.hasOwn(graph, j.graph.output)) throw Error('Output node not found');
     if (j.reference) {
       set(j.graph.reference, '');
@@ -167,7 +167,9 @@ export class Comfy {
     if (item.status?.status_str === 'error')
       throw new ExecutionFailure('ComfyUI execution failed. Inspect server history for ' + j.remote);
     const out = output.parse(item.outputs?.[j.graph.output]);
-    const first = (out.videos || out.gifs || out.images)?.[0];
+    const first = [...(out.videos || []), ...(out.gifs || []), ...(out.images || [])]
+      .map((item) => file.safeParse(item).data)
+      .find((item) => item !== undefined);
     if (!first) throw Error('No supported output. Check the output node ID.');
     const res = await this.send('/view?' + new URLSearchParams(first));
     if (Number(res.headers.get('content-length')) > 256000000) throw Error('Output exceeds 256 MB');

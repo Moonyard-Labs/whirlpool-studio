@@ -21,3 +21,13 @@ Alternatively, set `COMFY_URL` **instead of** `COMFY_SSH` for an HTTPS gateway o
 4. Reload the stored graph with Load workflow. Request identity includes endpoint, shot ID/spec, graph including mappings, and reference name. Completed and active duplicates are blocked; change the seed to request a variation. Generation never automatically replaces an approved take.
 
 Submission intent is saved before network work. A returned prompt ID survives restart; refresh manually. Network failure during polling leaves the job available to retry. If the prompt response was lost or Studio stopped during submission, use **Find in queue & history** in Production. This checks the configured endpoint’s pending and running jobs and latest 100 history entries by client ID. One unique match restores the prompt ID; then use **Check & retrieve**. No match or multiple matches leave the submission unresolved and identical requests blocked. Inspect ComfyUI manually before using **Abandon locally**: this permits retry but does not cancel remote work or guarantee exactly-once execution. There is no background scheduler, streaming progress or discovery yet. A new provider should expose submit, poll and scoped cancellation, persist its identity and mapped inputs, and route outputs through media.register. Never accept provider URLs or shell code from an agent.
+
+## Movie presets
+
+Adapted from VIDEO_SHORT_PLAYBOOK.md and the scenes_v2 key_chest_closed and clip_s09_react API exports. Use **Append prompts** for saved CLIPTextEncode text, including negatives labeled by node. Copy the desired text into a shot prompt and save. This import does not queue a graph.
+
+- **Keyframe** uses the existing 512×512 Klein example.
+- **Reference** uses the approved image and image prompt for a 768×1344 Klein edit. Describe what must remain unchanged.
+- **Motion** uses the approved first image and motion prompt for a two-stage 704×1280 LTX 2.5 clip at 24 fps. The preset rounds to 8n + 1 frames and limits shots to ten seconds. Reload after switching shots or changing timing. Check model names and seeds before submitting.
+
+Voice, lip sync, Foley, map animation, retiming, captions and quality review remain external production steps. The notebook records directions for these steps. It does not execute session scripts or sync changes back to their directory.

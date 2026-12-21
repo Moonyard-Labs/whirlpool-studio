@@ -13,3 +13,7 @@ Whirlpool extends the SolidJS editor in `apps/web`. The dashboard and story work
 Each story project is an atomic JSON document with Git history and immutable media. Explicit saves check the current revision. Agent output must be structured and reviewable. A new composition copies approved takes into a new folder and emits `index.tsx`. Editorial timing then belongs to TSX. Never regenerate over hand edits.
 
 Desktop opens that folder through the existing project host, which registers the project before navigating to the standard timeline. The Assets panel can copy other takes, including unapproved alternatives, into the current library folder without changing story approval. The browser displays the folder path for manual opening. Both hosts can reload a cut and explicitly record desktop edits.
+
+## Shared movie production
+
+The optional story production notebook travels with project.json and Git revisions. Older stories display playbook defaults until edited. Shot prompts remain on the storyboard. Both hosts import the same data-only presets from studio/movie.ts. The desktop MCP session injects its existing lazy workspace executor into studio/movie-mcp.ts. The local stdio bridge forwards those same tools to the running loopback host with its required Origin. Neither adapter opens a second store. Updates merge selected fields against the supplied revision and use the normal save command. MCP render accepts only named presets and defaults to preview. Agents cannot approve a take through these tools.

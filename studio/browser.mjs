@@ -30,6 +30,19 @@ try {
   await p.getByLabel('camera').fill('Low');
   await click('Save revision');
   await click('Generate takes');
+  await p.getByLabel('Continuity and decisions').fill('Keep the lantern red');
+  await click('Save revision');
+  await click('Reload revision');
+  await p.locator('fieldset.workspace:enabled').waitFor();
+  await p.getByLabel('Append prompts').setInputFiles({name:'clip.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({p:{class_type:'CLIPTextEncode',inputs:{text:'Slow pan'}}}))});
+  await p.waitForFunction(() => [...document.querySelectorAll('textarea')].some(t => t.value.includes('Slow pan')));
+  await click('Save revision');
+  assert.equal(await p.getByLabel('Continuity and decisions').inputValue(), 'Keep the lantern red');
+  await click('LTX 2.5 · animate approved image');
+  assert.equal(JSON.parse(await p.getByLabel('Workflow JSON').inputValue()).v.inputs.length, 121);
+  await click('Klein · edit approved image');
+  assert.ok(await p.getByLabel('Use image prompt for reference edit').isChecked());
   await click('Load FLUX.3 Klein example');
   assert.ok(JSON.parse(await p.getByLabel('Workflow JSON').inputValue())['9']);
   await click('Storyboard');
