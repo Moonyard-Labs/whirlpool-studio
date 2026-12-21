@@ -7,6 +7,16 @@ Use Git, npm and Node with native TypeScript stripping (tested macOS, Node 26.10
 
 Visit http://127.0.0.1:4321 in Chromium. This command builds the shared `apps/web/workspace.html` entry and bundles the upstream TSX edit writer under node_modules/.whirlpool before serving. PORT and WHIRLPOOL_HOME override port and storage directory. No upstream account, .env or external model is needed to write, import or use mock fixtures. Do not expose the server through a proxy: Host and Origin checks are for local use, not user authentication. Work only with trusted local files and workflows.
 
+## Private GitHub sync
+
+1. Create a private GitHub.com repository for each production and initialize the default branch with a README. Grant collaborators repository access. Each collaborator should use their own [fine-grained access token](https://github.com/settings/personal-access-tokens/new) scoped to the selected repositories with Contents read access for import and pull, or read and write access for push. Push requires permission to commit directly to the default branch.
+2. Open **Project settings** in the story workspace. Enter `owner/repository` and the token, then choose **Connect repository**. Studio checks the private repository and shows its production state. Connecting does not publish anything.
+3. Use **Add repository** to link more than one destination, then choose the intended repository before syncing. Confirm **Push project** to commit all stories, including drafts, prompts, notes, approvals and take references. Review these for sensitive text first. The shared file is `whirlpool/production.json` on the default branch, limited to 1,000,000 bytes.
+4. On a second machine, enter the same repository and your own token in **Project settings**. Choose **Find project** if no project is open, or **Connect repository** with an existing project open. Confirm **Import project**. Import starts new local history from the shared snapshot. Transfer immutable media separately into the matching project’s `media/` directory with original filenames before previewing or composing takes.
+5. Check and pull before editing. Pull accepts the shared approvals and records a local Git revision. If both copies change, sync stops. Compare local History with GitHub file history. To reconcile, import the remote state into a separate empty `WHIRLPOOL_HOME`, reapply the desired local edits there and push from that copy. Keep the original workspace for its media, cuts and history.
+
+Repository names and branch sync history persist per project in `WHIRLPOOL_HOME/settings.sqlite`. This database stays outside the project folders. Tokens stay in host memory for the session. After restarting the host, select the saved repository and enter a token to reconnect. **Update token** replaces a credential after validation. **Disconnect** removes the saved connection and clears its token without deleting projects or GitHub files. Revoke unused tokens on GitHub. The automated tests use simulated GitHub responses.
+
 ## Tests
 
 - npm run studio:check — strict TypeScript, Node tests (including local Comfy HTTP fixture), Vitest upstream compile and trim integration.

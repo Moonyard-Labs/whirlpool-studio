@@ -1,3 +1,4 @@
+import { repositoryManager } from './github.ts';
 import { mkdirSync, rmdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ export function createWorkspace(writer: typeof import('../apps/desktop/src/edit'
   const running = new Set<string>();
   const comfy = Comfy.configured(process.env);
   const db = new Store(process.env.WHIRLPOOL_HOME || join(homedir(), 'Whirlpool'));
+  const github = repositoryManager(db);
   const lock = join(db.root, '.studio-lock');
   try {
     mkdirSync(lock);
@@ -24,6 +26,7 @@ export function createWorkspace(writer: typeof import('../apps/desktop/src/edit'
     if (closed) return;
     closed = true;
     process.off('exit', close);
+    github.close();
     comfy.tunnel?.close();
     rmdirSync(lock);
   }
@@ -32,8 +35,20 @@ export function createWorkspace(writer: typeof import('../apps/desktop/src/edit'
     if (closed) throw Error('Workspace closed');
     const c = command.parse(input);
     if ('project' in c && running.has(c.project) && c.op !== 'open')
-      throw Error('Generation request in progress; retry when finished');
+      throw Error('Project request in progress; retry when finished');
     let result;
+    if (c.op === 'repositories') return github.list(c.project);
+    if (c.op === 'github') {
+      const key =
+        'project' in c.sync ? c.sync.project : 'local' in c.sync ? c.sync.local?.project : undefined;
+      if (key && running.has(key)) throw Error('Project busy. Retry when finished.');
+      if (key) running.add(key);
+      try {
+        return await github.execute(c.repo, c.sync);
+      } finally {
+        if (key) running.delete(key);
+      }
+    }
     if (c.op === 'checkComfy') result = await comfy.check();
     else if (c.op === 'submit' || c.op === 'refresh' || c.op === 'cancel' || c.op === 'abandon') {
       running.add(c.project);

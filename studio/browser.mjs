@@ -8,9 +8,44 @@ try {
   p.on('dialog', (d) => d.accept(d.message().includes('Project') ? 'Sample' : 'Signal at dawn'));
   await p.goto(process.env.STUDIO_URL || 'http://127.0.0.1:4321');
   const click = (name) => p.getByRole('button', { name }).first().click();
+  await click('Project settings');
+  await p.getByRole('heading', { name: 'Private GitHub repository' }).waitFor();
   await click('New project');
   await p.getByLabel('Project name').fill('Sample');
   await p.getByRole('button', { name: 'Create', exact: true }).click();
+  // Simulate connections without sending any credentials to GitHub.
+  let repos = [];
+  await p.route('**/api', async (route) => {
+    const command = route.request().postDataJSON();
+    if (command.op === 'repositories') return route.fulfill({ json: repos });
+    if (command.op !== 'github') return route.continue();
+    if (command.sync.action === 'connect') {
+      assert.equal(command.sync.token, 'test-only');
+      repos.unshift({ repo: command.repo, connected: true });
+      return route.fulfill({ json: { state: 'empty', sha: null } });
+    }
+    assert.equal(command.sync.action, 'disconnect');
+    repos = repos.filter((r) => r.repo !== command.repo);
+    return route.fulfill({ json: repos });
+  });
+  await click('Project settings');
+  for (const repo of ['team/movie', 'team/series']) {
+    if (repos.length) await click('Add repository');
+    await p.getByPlaceholder('owner/repository').fill(repo);
+    await p.getByLabel('Access token').fill('test-only');
+    await click('Connect repository');
+    await p.getByText('Connected to ' + repo + '.').waitFor();
+    await p.getByRole('button', { name: 'Push project' }).waitFor();
+  }
+  await p.getByLabel('Connected repositories').first().click();
+  await p.getByRole('option', { name: 'team/movie' }).click();
+  await click('Disconnect');
+  await p.getByText('Repository disconnected.').waitFor();
+  assert.deepEqual(
+    repos.map((r) => r.repo),
+    ['team/series'],
+  );
+  await p.unroute('**/api');
   await click('New story');
   await p.getByLabel('Story title').fill('Signal at dawn');
   await p.getByRole('button', { name: 'Create', exact: true }).click();

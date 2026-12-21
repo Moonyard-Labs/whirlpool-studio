@@ -201,8 +201,30 @@ export function validateStory(s: Story) {
     throw Error('Approved script mismatch');
 }
 export const base = z.object({ project: id, head: z.string().regex(/^[0-9a-f]{40,64}$/) });
+export const repository = z
+  .string()
+  .regex(/^[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9_.-]{1,100}$/)
+  .refine((v) => !['.', '..'].includes(v.split('/')[1]));
+const blob = z.string().regex(/^[a-f0-9]{40}$/);
+const token = z.string().trim().min(1).max(512).regex(/^[A-Za-z0-9_-]+$/);
+export type RepositoryConnection = { repo: string; connected: boolean };
+const github = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('connect'), local: base.optional(), token }),
+  base.strict().extend({ action: z.literal('disconnect') }),
+  z.strictObject({ action: z.literal('check'), local: base }),
+  base.strict().extend({ action: z.literal('push'), sha: blob.nullable() }),
+  base.strict().extend({ action: z.literal('pull'), sha: blob }),
+  z.strictObject({ action: z.literal('import'), sha: blob, token }),
+]);
+export type RepositoryStatus = {
+  sha: string | null;
+  remote?: { id: string; title: string; stories: number; approvals: number };
+  state: 'empty' | 'other' | 'synced' | 'ahead' | 'behind' | 'conflict' | 'deleted';
+};
 export const command = z.discriminatedUnion('op', [
   z.object({ op: z.literal('list') }),
+  z.strictObject({ op: z.literal('repositories'), project: id }),
+  z.strictObject({ op: z.literal('github'), repo: repository, sync: github }),
   z.object({ op: z.literal('checkComfy') }),
   z.object({ op: z.literal('create'), title, sample: z.boolean().optional() }),
   z.object({ op: z.literal('open'), project: id }),

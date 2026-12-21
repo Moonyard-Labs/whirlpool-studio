@@ -1,3 +1,4 @@
+import { ProjectSettings } from './project-settings.tsx';
 import { Button } from '@/components/ui/button';
 import { createSignal, For, Show, onMount, onCleanup } from 'solid-js';
 import {
@@ -239,6 +240,13 @@ export function Workspace(props: {
           <Button variant="secondary" disabled={dirty()} onClick={() => add('create')}>
             ＋ New project
           </Button>
+          <DashboardSidebarItem
+            icon="settings"
+            label="Project settings"
+            active={page() === 'Project settings'}
+            disabled={dirty()}
+            onClick={() => setPage('Project settings')}
+          />
           <Show when={project()}>
             <DashboardSidebarSection title="Workspace">
               <nav class="grid grid-cols-3 md:block">
@@ -278,7 +286,7 @@ export function Workspace(props: {
               ＋ New story
             </Button>
           </Show>
-          <Show when={project()?.stories.length}>
+          <Show when={project()?.stories.length && page() !== 'Project settings'}>
             <Button variant="secondary" onClick={() => toggle(!chat())}>
               Codex
             </Button>
@@ -307,8 +315,21 @@ export function Workspace(props: {
               </Button>
             </Show>
           </Show>
+          <Show when={page() === 'Project settings'}>
+            <ProjectSettings
+              snapshot={snap()}
+              ids={projects().map((p) => p.id)}
+              run={run}
+              open={open}
+              refresh={async (result) => {
+                accept(result);
+                setQuery('');
+                await list();
+              }}
+            />
+          </Show>
           <Show
-            when={project()}
+            when={project() || page() === 'Project settings'}
             fallback={
               <article>
                 <h2>Start a production</h2>
@@ -320,8 +341,10 @@ export function Workspace(props: {
               </article>
             }
           >
-            <div hidden={!chat()}>
-              <Assistant {...context} />
+            <div hidden={!chat() || page() === 'Project settings'}>
+              <Show when={project()}>
+                <Assistant {...context} />
+              </Show>
             </div>
             <Show when={page() === 'Stories'}>
               <SearchInput

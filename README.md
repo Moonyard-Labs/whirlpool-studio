@@ -10,6 +10,10 @@ Whirlpool Studio takes a story from premise to editable cut. Write and compare s
 
 **Status:** Whirlpool Studio is in active development. Desktop and browser share one story workspace for writing, storyboarding, generation, take review and cut assembly. Desktop also provides the graphical timeline, composition playback and final export. The browser workspace is designed for one trusted local operator, not shared or public hosting.
 
+## Share a production
+
+Open **Project settings** in the story workspace and enter a private GitHub repository and access token. You can connect several repositories per project, push saved production state, import a teammate’s project or pull updates. Each push creates a GitHub commit. SQLite keeps connections and sync history local to the workspace. Access tokens last for the host session. Media, timeline files and worker jobs stay local. See [private GitHub setup](docs/DEVELOPMENT.md#private-github-sync) for token permissions and conflict handling.
+
 ## Quick start
 
 Previously packaged desktop builds are available in [GitHub beta releases](https://github.com/Moonyard-Labs/whirlpool-studio/releases) for Apple Silicon macOS and Windows x64. See [how desktop updates work](docs/RELEASING.md).

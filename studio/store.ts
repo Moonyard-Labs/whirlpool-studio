@@ -74,7 +74,17 @@ export class Store {
     }
     return this.open(key);
   }
+  initialize(project: Project, message: string) {
+    const key = project.id;
+    mkdirSync(this.dir(key));
+    this.git(key, 'init', '-b', 'main');
+    writeFileSync(join(this.dir(key), '.gitignore'), '/media/\n/cuts/\n', {
+      flag: 'wx',
+    });
+    return this.commit(project, message, true);
+  }
   run(c: Command) {
+    if (c.op === 'github' || c.op === 'repositories') throw Error('Use repository handler');
     if (c.op === 'checkComfy') throw Error('Use ComfyUI handler');
     if (c.op === 'list')
       return readdirSync(this.root)
@@ -90,10 +100,7 @@ export class Store {
         });
     if (c.op === 'create') {
       const key = crypto.randomUUID();
-      mkdirSync(this.dir(key));
-      this.git(key, 'init', '-b', 'main');
-      writeFileSync(join(this.dir(key), '.gitignore'), '/media/\n/cuts/\n', { flag: 'wx' });
-      return this.commit(
+      return this.initialize(
         {
           schema: 2,
           cuts: [],
@@ -103,7 +110,6 @@ export class Store {
           stories: c.sample ? [sampleStory()] : [],
         },
         'Create ' + c.title,
-        true,
       );
     }
     if (c.op === 'open') return this.open(c.project);
