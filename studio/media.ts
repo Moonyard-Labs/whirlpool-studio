@@ -13,12 +13,17 @@ function extension(b: Buffer) {
   if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'webp';
   throw Error('Expected PNG, JPEG, WebP, WebM or MP4');
 }
-export function register(dir: string, s: Shot, b: Buffer, source: string, input = inputs(s)): Take {
+export function storeMedia(dir: string, b: Buffer, imageOnly = false) {
   const file = hash(b) + '.' + extension(b);
+  if (imageOnly && isVideo(file)) throw Error('Choose a PNG, JPEG or WebP image');
   mkdirSync(join(dir, 'media'), { recursive: true });
   const path = join(dir, 'media', file);
   if (!existsSync(path)) writeFileSync(path, b, { flag: 'wx' });
   else if (hash(readFileSync(path)) !== hash(b)) throw Error('Media checksum mismatch');
+  return file;
+}
+export function register(dir: string, s: Shot, b: Buffer, source: string, input = inputs(s)): Take {
+  const file = storeMedia(dir, b);
   const take = { id: crypto.randomUUID(), file, source, created: new Date().toISOString(), input };
   s.takes.push(take);
   return take;

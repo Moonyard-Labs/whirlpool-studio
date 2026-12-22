@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WebSocket } from 'undici';
 import { z } from 'zod';
-import { inputs, isVideo, type Command, type Job } from './model.ts';
+import { inputs, isVideo, referenceAssets, type Command, type Job, type JobProgress } from './model.ts';
 import { hash, register } from './media.ts';
 import { SshTunnel } from './ssh.ts';
 import type { Store } from './store.ts';
@@ -9,6 +10,7 @@ import type { Store } from './store.ts';
 class UnconfirmedSubmission extends Error {}
 class RejectedRequest extends Error {}
 class ExecutionFailure extends Error {}
+class ExecutionInterrupted extends Error {}
 const file = z.object({
   filename: z.string(),
   subfolder: z.string().default(''),
@@ -20,13 +22,47 @@ const output = z.object({
   videos: z.array(z.unknown()).optional(),
 });
 const history = z.object({
-  status: z.object({ status_str: z.string() }).optional(),
+  status: z.object({ status_str: z.string(), messages: z.array(z.unknown()).optional() }).optional(),
   outputs: z.record(z.string(), z.unknown()).optional(),
 });
+const queue = z.object({
+  queue_running: z.array(z.unknown()),
+  queue_pending: z.array(z.unknown()),
+});
+const queueEntry = z.tuple([z.number(), z.string()]).rest(z.unknown());
+const progressEvent = z.object({
+  type: z.string(),
+  data: z.object({
+    prompt_id: z.string().optional(),
+    node: z.string().nullish(),
+    value: z.number().nonnegative().optional(),
+    max: z.number().positive().optional(),
+  }),
+});
+type Running = Extract<JobProgress, { phase: 'running' }>;
+function outputFile(item: z.infer<typeof history>, job: Job) {
+  const result = output.safeParse(item.outputs?.[job.graph.output]);
+  if (!result.success) return;
+  const { videos = [], gifs = [], images = [] } = result.data;
+  return [...videos, ...gifs, ...images]
+    .map((entry) => file.safeParse(entry).data)
+    .find((entry) => entry !== undefined);
+}
+function interrupted(item: z.infer<typeof history>) {
+  return item.status?.messages?.some((message) => Array.isArray(message) && message[0] === 'execution_interrupted');
+}
 export class Comfy {
   url: string;
   token?: string;
   tunnel?: SshTunnel;
+  private watches = new Map<string, {
+    progress: Running;
+    renew: () => void;
+    close: () => void;
+  }>();
+  close() {
+    for (const watch of this.watches.values()) watch.close();
+  }
   static configured(env: NodeJS.ProcessEnv) {
     const api = new Comfy(env.COMFY_URL || 'http://127.0.0.1:8188', env.COMFY_TOKEN);
     if (env.COMFY_SSH) {
@@ -139,14 +175,9 @@ export class Comfy {
       )
         matches.add(row[1]);
     }
-    const queue = z
-      .object({
-        queue_running: z.array(z.unknown()),
-        queue_pending: z.array(z.unknown()),
-      })
-      .parse(await (await this.send('/queue')).json());
-    queue.queue_running.forEach(inspect);
-    queue.queue_pending.forEach(inspect);
+    const current = queue.parse(await (await this.send('/queue')).json());
+    current.queue_running.forEach(inspect);
+    current.queue_pending.forEach(inspect);
     // Read history second so a job finishing during recovery is not missed.
     const recent = z
       .record(z.string(), z.object({ prompt: z.unknown() }))
@@ -160,19 +191,107 @@ export class Comfy {
     if (matches.size !== 1) throw Error('Multiple matching prompts. Inspect ComfyUI manually.');
     return id;
   }
-  async poll(j: Job) {
+  private async historyItem(j: Job) {
     const raw = z.record(z.string(), z.unknown()).parse(await (await this.send('/history/' + encodeURIComponent(j.remote))).json());
-    if (!Object.hasOwn(raw, j.remote)) return;
-    const item = history.parse(raw[j.remote]);
+    if (Object.hasOwn(raw, j.remote)) return history.parse(raw[j.remote]);
+  }
+  private running(job: Job): Running {
+    const existing = this.watches.get(job.id);
+    if (existing) {
+      existing.renew();
+      return existing.progress;
+    }
+    let socket: WebSocket | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const watch = {
+      progress: { phase: 'running' } as Running,
+      renew() {
+        clearTimeout(timer);
+        timer = setTimeout(watch.close, 20000).unref();
+      },
+      close: () => {
+        clearTimeout(timer);
+        if (this.watches.get(job.id) !== watch) return;
+        this.watches.delete(job.id);
+        socket?.close();
+      },
+    };
+    this.watches.set(job.id, watch);
+    watch.renew();
+    void (async () => {
+      const dispatcher = await this.tunnel?.connect();
+      if (this.watches.get(job.id) !== watch) return;
+      const url = new URL((this.tunnel ? 'http://127.0.0.1' : this.url) + '/ws');
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      url.searchParams.set('clientId', job.id);
+      const headers = this.token ? { Authorization: 'Bearer ' + this.token } : undefined;
+      socket = new WebSocket(url, { dispatcher, headers });
+      socket.addEventListener('close', watch.close);
+      socket.addEventListener('error', watch.close);
+      socket.addEventListener('message', (event) => {
+        if (typeof event.data !== 'string') return;
+        try {
+          const parsed = progressEvent.safeParse(JSON.parse(event.data));
+          if (!parsed.success) return;
+          const { type, data } = parsed.data;
+          if (data.prompt_id !== job.remote && !(type === 'executing' && !data.prompt_id)) return;
+          const node = data.node ?? undefined;
+          if (type === 'executing') watch.progress = { phase: 'running', node };
+          if (type === 'progress' && data.value !== undefined && data.max !== undefined) {
+            watch.progress = {
+              phase: 'running',
+              node: node ?? watch.progress.node,
+              steps: { value: Math.min(data.value, data.max), max: data.max },
+            };
+          }
+        } catch {
+          // Ignore malformed provider events. HTTP polling remains authoritative.
+        }
+      });
+    })().catch(watch.close);
+    return watch.progress;
+  }
+  async progress(jobs: Job[]): Promise<Record<string, JobProgress>> {
+    const connected = jobs.filter((job) => job.endpoint === this.url && job.remote);
+    const current = connected.length ? queue.parse(await (await this.send('/queue')).json()) : undefined;
+    const pending = (current?.queue_pending ?? [])
+      .map((row) => queueEntry.safeParse(row).data)
+      .filter((row) => row !== undefined)
+      .sort(([a], [b]) => a - b);
+    const statuses = await Promise.all(jobs.map(async (job): Promise<[string, JobProgress]> => {
+      if (job.endpoint !== this.url)
+        return [job.id, { phase: 'unavailable', detail: 'Reconnect to ' + job.endpoint }];
+      if (current?.queue_running.some((row) => Array.isArray(row) && row[1] === job.remote))
+        return [job.id, this.running(job)];
+      this.watches.get(job.id)?.close();
+      const position = pending.findIndex((row) => row[1] === job.remote) + 1;
+      if (position) return [job.id, { phase: 'queued', position }];
+      try {
+        const item = job.remote ? await this.historyItem(job) : undefined;
+        if (!item) return [job.id, { phase: 'missing' }];
+        if (interrupted(item)) return [job.id, { phase: 'interrupted' }];
+        if (item.status?.status_str === 'error')
+          return [job.id, { phase: 'failed', detail: 'ComfyUI reported an execution error.' }];
+        if (!outputFile(item, job))
+          return [job.id, { phase: 'failed', detail: 'No supported output. Check the output node ID.' }];
+        return [job.id, { phase: 'ready' }];
+      } catch (e) {
+        return [job.id, { phase: 'unavailable', detail: String(e) }];
+      }
+    }));
+    return Object.fromEntries(statuses);
+  }
+  async poll(j: Job) {
+    const item = await this.historyItem(j);
+    if (!item) return;
+    if (interrupted(item)) throw new ExecutionInterrupted('ComfyUI interrupted the workflow.');
     if (item.status?.status_str === 'error')
       throw new ExecutionFailure('ComfyUI execution failed. Inspect server history for ' + j.remote);
-    const out = output.parse(item.outputs?.[j.graph.output]);
-    const first = [...(out.videos || []), ...(out.gifs || []), ...(out.images || [])]
-      .map((item) => file.safeParse(item).data)
-      .find((item) => item !== undefined);
-    if (!first) throw Error('No supported output. Check the output node ID.');
+    const first = outputFile(item, j);
+    if (!first) throw new ExecutionFailure('No supported output. Check the output node ID.');
     const res = await this.send('/view?' + new URLSearchParams(first));
-    if (Number(res.headers.get('content-length')) > 256000000) throw Error('Output exceeds 256 MB');
+    if (Number(res.headers.get('content-length')) > 256000000)
+      throw new ExecutionFailure('Output exceeds 256 MB');
     return Buffer.from(await res.arrayBuffer());
   }
 }
@@ -188,15 +307,18 @@ export async function processJob(db: Store, api: Comfy, c: Work) {
   if (!story || !shot) throw Error('Select a saved shot');
   const dir = db.dir(p.id);
   if (c.op === 'submit') {
+    if (c.referenceId && !c.workflow.reference) throw Error('Map a reference input before selecting an image');
     const reference = c.workflow.reference
-      ? shot.takes.find((t) => t.id === shot.approvedTake)?.file
+      ? c.referenceId
+        ? referenceAssets(p).find((asset) => asset.id === c.referenceId)?.file
+        : shot.takes.find((t) => t.id === shot.approvedTake)?.file
       : null;
     if (reference === undefined || (reference && isVideo(reference)))
-      throw Error('Approve a reference image first');
+      throw Error('Select a project reference image');
     const key = hash(JSON.stringify([api.url, shot.id, inputs(shot), c.workflow, reference]));
     if (p.jobs.some((j) => j.hash === key && ['submitting', 'queued', 'complete'].includes(j.status)))
       throw Error(
-        'Identical job already exists. Refresh it, reuse its take or change the workflow seed.',
+        'Identical job already exists. Check its status, reuse its take or change the workflow seed.',
       );
     const job: Job = {
       id: crypto.randomUUID(),
@@ -244,7 +366,7 @@ export async function processJob(db: Store, api: Comfy, c: Work) {
   if (c.op === 'cancel') {
     const q = z.object({ queue_pending: z.array(z.array(z.unknown())) }).parse(await (await api.send('/queue')).json());
     if (!q.queue_pending?.some((row: unknown[]) => row[1] === job.remote))
-      throw Error('Not pending. Refresh instead; running jobs are not interrupted.');
+      throw Error('ComfyUI can only cancel jobs that are still pending.');
     await api.send('/queue', { delete: [job.remote] });
     job.status = 'cancelled';
   } else {
@@ -252,11 +374,11 @@ export async function processJob(db: Store, api: Comfy, c: Work) {
     try {
       data = await api.poll(job);
     } catch (e) {
-      if (!(e instanceof ExecutionFailure)) throw e;
-      job.status = 'failed';
+      if (!(e instanceof ExecutionFailure || e instanceof ExecutionInterrupted)) throw e;
+      job.status = e instanceof ExecutionInterrupted ? 'cancelled' : 'failed';
       job.error = e.message;
       db.current(p.id, c.head);
-      return db.commit(p, 'Generation failed: ' + shot.scene);
+      return db.commit(p, 'Generation ' + job.status + ': ' + shot.scene);
     }
     if (!data) return db.open(p.id);
     job.output = register(dir, shot, data, 'ComfyUI ' + job.id, job.input).file;

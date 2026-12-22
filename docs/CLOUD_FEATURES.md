@@ -16,7 +16,7 @@ Keep account operations and paid cloud calls authenticated by the service. The v
 ## Separate service credentials and network traffic
 
 - **Codex proposals and desktop agent chat:** the configured harness uses its own provider credentials, not the Diffusion Studio account. A proposal can send story or cut context to the provider; see [Codex proposals](AGENT_TOOLS.md).
-- **ComfyUI:** local or remote, depending on configuration. Remote access can require SSH credentials or a gateway bearer token. Submissions are explicit; see [Generation pipelines](GENERATION_PIPELINES.md).
+- **ComfyUI:** local or remote, depending on configuration. Remote access can require SSH credentials or a gateway bearer token. Reference uploads go to the local workspace first. An explicit submission sends the selected reference to the configured ComfyUI endpoint. See [Generation pipelines](GENERATION_PIPELINES.md).
 - **Local workspace and MCP:** loopback, Origin and Tailscale identity checks where applicable, plus any separately configured MCP access token, are distinct from Diffusion Studio sign-in. Preserve these boundaries.
 - **Updates, telemetry and support:** GitHub release checks, analytics, external help links and GitHub issue reporting are separate from editor sign-in. Analytics can send events without a user bearer token; issue reporting uses `gh` credentials. Account-free operation would not by itself mean offline operation.
 

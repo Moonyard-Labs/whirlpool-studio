@@ -3,6 +3,7 @@ import { SelectMenu } from '@/components/ui/select-menu';
 import { createSignal, For, Show, onMount } from 'solid-js';
 import { base64, card, testClip } from './mock.ts';
 import { mediaUrl, TakePreview } from './media';
+import { DeletableAsset } from './deletable-asset';
 import type { CutView } from '../../../../studio/model.ts';
 import type { CutRecord, Command } from '../../../../studio/model.ts';
 import type { Context } from './creative.tsx';
@@ -65,7 +66,13 @@ export function Takes(c: Context & { shot: Shot; choose: (id: string) => void })
       <section>
         <For each={c.shot.takes}>
           {(take) => (
-            <div>
+            <DeletableAsset
+              label={`${take.source} take`}
+              onDelete={() => c.deleteAsset(
+                { kind: 'take', id: take.id, story: c.story().id, shot: c.shot.id },
+                `${take.source} take`,
+              )}
+            >
               <TakePreview project={c.base().project} file={take.file} alt={take.source} />
               <small>
                 {take.source} · {take.file.slice(0, 8)}{' '}
@@ -78,7 +85,7 @@ export function Takes(c: Context & { shot: Shot; choose: (id: string) => void })
               >
                 {take.id === c.shot.approvedTake ? 'Approved' : 'Approve take'}
               </Button>
-            </div>
+            </DeletableAsset>
           )}
         </For>
       </section>
@@ -250,7 +257,11 @@ export function History(c: Context) {
   );
   function restore(s: Shot) {
     c.edit({
-      shots: c.story().shots.map((now) => (now.id === s.id ? { ...s, takes: now.takes } : now)),
+      shots: c.story().shots.map((now) => now.id === s.id ? {
+        ...s,
+        takes: now.takes,
+        approvedTake: now.takes.some((take) => take.id === s.approvedTake) ? s.approvedTake : null,
+      } : now),
     });
     c.pick(s.id);
     c.setPage('Storyboard');

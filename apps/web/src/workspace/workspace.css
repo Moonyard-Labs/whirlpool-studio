@@ -18,17 +18,20 @@
   & p:not(.workspace-mcp p) {
     @apply my-2 text-muted-foreground;
   }
-  & [role='alert'] {
+  & [role="alert"] {
     @apply whitespace-pre-wrap text-destructive;
   }
   & progress {
     @apply w-full accent-primary;
   }
+  & .generation-reference-preview img {
+    @apply mb-0 h-20 w-auto max-w-full object-contain;
+  }
   & input:not([class]),
   & textarea {
     @apply mt-1 mb-3 block w-full min-w-0 rounded-md border border-border-strong bg-input px-2 py-1.5 text-xs text-foreground outline-none focus:border-primary disabled:opacity-50;
   }
-  & input[type='checkbox'] {
+  & input[type="checkbox"] {
     @apply inline w-auto;
   }
   & textarea {
@@ -38,13 +41,63 @@
   & code {
     @apply my-2 block max-h-80 select-text overflow-auto rounded-md bg-muted p-3 font-mono whitespace-pre-wrap;
   }
+  & .document-fields {
+    @apply mb-3 min-w-0;
+  }
+  & .document-field-list {
+    @apply mt-1 grid gap-y-3;
+  }
+  & .document-field-heading {
+    @apply mt-0 mb-1 border-0 p-0 text-xs font-medium text-muted-foreground;
+  }
+  & .document-text {
+    @apply min-w-0 select-text text-sm leading-relaxed text-foreground;
+    overflow-wrap: anywhere;
+
+    & > :first-child {
+      @apply mt-0;
+    }
+    & > :last-child {
+      @apply mb-0;
+    }
+    & p {
+      @apply my-1.5 text-foreground;
+    }
+    & :is(h1, h2, h3, h4, h5, h6) {
+      @apply mt-3 mb-1 border-0 p-0 text-sm font-semibold;
+    }
+    & ul {
+      @apply my-1.5 list-disc pl-5;
+    }
+    & ol {
+      @apply my-1.5 list-decimal pl-5;
+    }
+    & blockquote {
+      @apply my-1.5 border-l-2 border-border pl-3;
+    }
+    & code {
+      @apply m-0 inline rounded bg-muted px-1 py-0.5;
+    }
+    & pre {
+      @apply my-1.5 max-h-none overflow-visible whitespace-pre-wrap;
+    }
+    & pre code {
+      @apply block bg-transparent p-0;
+    }
+    & table {
+      @apply my-1.5 w-full table-fixed border-collapse;
+    }
+    & :is(th, td) {
+      @apply border border-border px-2 py-1 text-left;
+    }
+  }
   & main {
     overflow-wrap: anywhere;
   }
-  & main [data-slot='button'] {
+  & main [data-slot="button"] {
     @apply max-w-full whitespace-normal;
   }
-  & main :not(header) > [data-slot='button']:not(.workspace-card) {
+  & main :not(header) > [data-slot="button"]:not(.workspace-card) {
     @apply mr-1 mb-1 h-auto min-h-7 py-1;
   }
   & section {
@@ -77,6 +130,23 @@
   & .workspace-card :is(img, video) {
     @apply h-36;
   }
+  & .video-source-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr));
+    @apply grid max-h-72 gap-2 overflow-y-auto p-0.5;
+  }
+  & .workspace-card.video-source {
+    grid-template-columns: minmax(0, 1fr);
+    @apply gap-1 p-1.5 leading-tight;
+  }
+  & .video-source-preview {
+    @apply relative block aspect-video rounded-md bg-background;
+  }
+  & .video-source-preview img {
+    @apply mb-0 h-full;
+  }
+  & .video-source-check {
+    @apply absolute top-1 right-1 rounded bg-primary text-primary-foreground;
+  }
   & button:focus-visible {
     @apply outline-2 outline-primary;
   }
@@ -87,5 +157,27 @@
     & aside > div:has(> img) {
       @apply hidden;
     }
+  }
+}
+
+.workspace .overview {
+  & details {
+    @apply mb-2 rounded-lg border bg-card px-3;
+  }
+  & summary {
+    @apply cursor-pointer py-3 text-sm font-medium;
+  }
+  & details > article {
+    @apply border-0 p-0;
+  }
+  & .scene {
+    @apply w-32 shrink-0 gap-1 p-1.5 text-xs;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & .scene img {
+    @apply mb-0 h-14 object-cover;
+  }
+  & .overview-preview :is(img, video) {
+    @apply aspect-video h-auto;
   }
 }

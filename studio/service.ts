@@ -27,6 +27,7 @@ export function createWorkspace(writer: typeof import('../apps/desktop/src/edit'
     closed = true;
     process.off('exit', close);
     github.close();
+    comfy.close();
     comfy.tunnel?.close();
     rmdirSync(lock);
   }
@@ -34,6 +35,12 @@ export function createWorkspace(writer: typeof import('../apps/desktop/src/edit'
   async function execute(input: unknown) {
     if (closed) throw Error('Workspace closed');
     const c = command.parse(input);
+    if (c.op === 'jobProgress') {
+      const { project } = db.open(c.project);
+      return comfy.progress(project.jobs.filter((job) =>
+        job.status === 'queued' && (!c.story || job.story === c.story),
+      ));
+    }
     if ('project' in c && running.has(c.project) && c.op !== 'open')
       throw Error('Project request in progress; retry when finished');
     let result;

@@ -4,6 +4,12 @@ Whirlpool extends the SolidJS editor in `apps/web`. The dashboard and story work
 
 The dashboard route is available without a session on both hosts. Account views and cloud API calls require authentication. See [Cloud features and sign-in](CLOUD_FEATURES.md) for the account-linked features and separate service credentials.
 
+The story **Overview** shares the selected shot, draft and revision with the dedicated workspace pages. It reuses the writing, shot details, take review, production notebook, job controls, cuts and history. Writing, shot details, prompts and the notebook share a Markdown field view with an explicit edit mode. Markdown formatting affects the preview only. Save and generation use the original field values. Quick generation uses the existing ComfyUI submission command with a fresh seed for each preset sampler. Browsing alternatives is local to the view. Each shot retains one approved take.
+
+The workspace polls a read-only command for the open project’s submitted jobs. The host looks up each saved prompt on its configured ComfyUI endpoint and uses short-lived, per-job WebSockets for node progress. The workspace automatically refreshes terminal jobs through the revision-checked job handler. It merges registered takes into the current draft so unsaved fields and pending approval choices survive the refresh.
+
+The image and video controls keep separate reference choices per shot. A submission names a saved project image by ID, and the host resolves it to immutable media and records the resolved file with the job. Reference uploads use the project media store and have their own records. A shot’s take list and approval are independent of reference selection.
+
 ## Hosts
 
 - Desktop: `client.ts` calls the existing preload bridge. `apps/desktop/src/workspace.ts` lazily acquires the workspace, validates media identifiers, and returns media bytes over IPC. The renderer creates scoped object URLs and revokes them on cleanup. Desktop does not require a running HTTP server.
@@ -13,6 +19,8 @@ The dashboard route is available without a session on both hosts. Account views 
 ## Projects and media
 
 Each story project is an atomic JSON document with Git history and immutable media. Explicit saves check the current revision. Agent output must be structured and reviewable. A new composition copies approved takes into a new folder and emits `index.tsx`. Editorial timing then belongs to TSX. Never regenerate over hand edits.
+
+Deleting a take or uploaded generation reference commits a new revision. Deleting an approved take also clears its approval. Media files stay available to earlier revisions, existing cuts and generation records.
 
 Desktop opens that folder through the existing project host, which registers the project before navigating to the standard timeline. The Assets panel can copy other takes, including unapproved alternatives, into the current library folder without changing story approval. The browser displays the folder path for manual opening. Both hosts can reload a cut and explicitly record desktop edits.
 
@@ -24,4 +32,4 @@ Under the workspace lock, `studio/settings.ts` opens `WHIRLPOOL_HOME/settings.sq
 
 ## Shared movie production
 
-The optional story production notebook travels with project.json and Git revisions. Older stories display playbook defaults until edited. Shot prompts remain on the storyboard. Both hosts import the same data-only presets from studio/movie.ts. The desktop MCP session injects its existing lazy workspace executor into studio/movie-mcp.ts. The local stdio bridge forwards those same tools to the running loopback host with its required Origin. Neither adapter opens a second store. Updates merge selected fields against the supplied revision and use the normal save command. MCP render accepts only named presets and defaults to preview. Agents cannot approve a take through these tools.
+The optional story production notebook travels with project.json and Git revisions. Older stories display playbook defaults until edited. Shot prompts remain on the storyboard. Both hosts import the same data-only presets from studio/movie.ts. The desktop MCP session injects its existing lazy workspace executor into studio/movie-mcp.ts. The local stdio bridge forwards those same tools to the running loopback host with its required Origin. Neither adapter opens a second store. Updates merge selected fields against the supplied revision and use the normal save command. MCP render accepts only named presets and defaults to preview. Project, story, shot and import tools use the existing create, add, save and attach commands. `movie_import` reads the agent-supplied absolute path in the MCP process and passes only bytes to the workspace command; the file must be PNG, JPEG, WebP, WebM or MP4, up to 65 MB. Agents cannot approve a take through these tools.

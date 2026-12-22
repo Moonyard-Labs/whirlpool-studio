@@ -1,4 +1,4 @@
-import { register } from './media.ts';
+import { register, storeMedia } from './media.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -85,7 +85,7 @@ export class Store {
   }
   run(c: Command) {
     if (c.op === 'github' || c.op === 'repositories') throw Error('Use repository handler');
-    if (c.op === 'checkComfy') throw Error('Use ComfyUI handler');
+    if (c.op === 'checkComfy' || c.op === 'jobProgress') throw Error('Use ComfyUI handler');
     if (c.op === 'list')
       return readdirSync(this.root)
         .filter((k) => id.safeParse(k).success && existsSync(join(this.root, k, 'project.json')))
@@ -121,6 +121,33 @@ export class Store {
     if (c.op === 'abandon' || c.op === 'cancel' || c.op === 'refresh' || c.op === 'submit')
       throw Error('Use job handler');
     if (c.op === 'propose') throw Error('Use agent handler');
+    if (c.op === 'uploadReference') {
+      const data = Buffer.from(c.data, 'base64');
+      if (data.length > 65000000) throw Error('Choose an image below 65 MB');
+      const file = storeMedia(this.dir(p.id), data, true);
+      const assets = p.generationAssets ??= [];
+      const existing = assets.find((asset) => asset.file === file);
+      if (existing) return { snapshot: this.open(p.id), referenceId: existing.id };
+      const referenceId = crypto.randomUUID();
+      assets.push({ id: referenceId, file, name: c.name });
+      return { snapshot: this.commit(p, 'Upload generation reference'), referenceId };
+    }
+    if (c.op === 'deleteAsset') {
+      const target = c.asset;
+      if (target.kind === 'reference') {
+        const assets = p.generationAssets;
+        if (!assets?.some((asset) => asset.id === target.id)) throw Error('Reference not found');
+        p.generationAssets = assets.filter((asset) => asset.id !== target.id);
+        return this.commit(p, 'Delete generation reference');
+      }
+      const story = p.stories.find((s) => s.id === target.story);
+      const shot = story?.shots.find((s) => s.id === target.shot);
+      if (!story || !shot?.takes.some((take) => take.id === target.id)) throw Error('Take not found');
+      shot.takes = shot.takes.filter((take) => take.id !== target.id);
+      if (shot.approvedTake === target.id) shot.approvedTake = null;
+      story.updated = new Date().toISOString();
+      return this.commit(p, 'Delete take from ' + shot.scene);
+    }
     if (c.op === 'attach') {
       const story = p.stories.find((s) => s.id === c.story);
       if (!story) throw Error('Story not found');

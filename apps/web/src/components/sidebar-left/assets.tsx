@@ -280,11 +280,9 @@ export function Assets() {
     }
   };
 
-  const deleteSelection = async () => {
+  const deleteItems = async (assets: Asset[], folders: readonly string[]) => {
     const lib = library();
     if (!lib) return;
-    const assets = selectedAssets();
-    const folders = assetSelection.folders();
     try {
       if (assets.length) await lib.remove(assets);
       // A folder inside another selected folder is gone with it.
@@ -295,6 +293,7 @@ export function Assets() {
       toast.error("Failed to delete", { description: (e as Error).message });
     }
   };
+  const deleteSelection = () => deleteItems(selectedAssets(), assetSelection.folders());
 
   const itemElement = (key: string) => {
     const attribute = isAssetKey(key) ? "data-asset-id" : "data-folder-path";
@@ -875,6 +874,7 @@ export function Assets() {
                       folders={allFolders()}
                       onMove={moveSelectionTo}
                       onDelete={deleteSelection}
+                      onDeleteAsset={() => void deleteItems([asset], [])}
                     />
                   )}
                 </For>

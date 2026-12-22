@@ -15,6 +15,9 @@ export const spec = z.strictObject({
   videoPrompt: z.string(),
 });
 export const assetName = z.string().regex(/^[a-f0-9]{64}\.(png|jpg|webp|mp4|webm)$/);
+const referenceFile = assetName.refine((file) => !isVideo(file), 'Choose a PNG, JPEG or WebP image');
+const referenceName = z.string().trim().min(1).max(255);
+const generationAsset = z.strictObject({ id, file: referenceFile, name: referenceName });
 export const takeSchema = z.strictObject({
   id,
   file: assetName,
@@ -96,6 +99,11 @@ export const jobSchema = z.strictObject({
   output: assetName.nullable(),
 });
 export type Job = z.infer<typeof jobSchema>;
+export type JobProgress =
+  | { phase: 'queued'; position: number }
+  | { phase: 'running'; node?: string; steps?: { value: number; max: number } }
+  | { phase: 'ready' | 'interrupted' | 'missing' }
+  | { phase: 'failed' | 'unavailable'; detail: string };
 export const cutSchema = z.strictObject({
   id,
   story: id,
@@ -113,11 +121,30 @@ export const projectSchema = z.strictObject({
   title,
   cuts: z.array(cutSchema).default([]),
   jobs: z.array(jobSchema).default([]),
+  generationAssets: z.array(generationAsset).optional(),
   stories: z.array(storySchema),
 });
 export type Story = z.infer<typeof storySchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type Snapshot = { project: Project; head: string };
+export type ReferenceAsset = { id: string; file: string; label: string };
+export type WorkspaceAsset = z.infer<typeof workspaceAsset>;
+const workspaceAsset = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('reference'), id }),
+  z.strictObject({ kind: z.literal('take'), id, story: id, shot: id }),
+]);
+export function referenceAssets(project: Project): ReferenceAsset[] {
+  return [
+    ...(project.generationAssets ?? []).map(({ id, file, name }) => ({ id, file, label: name })),
+    ...project.stories.flatMap((story) => story.shots.flatMap((shot, shotIndex) =>
+      shot.takes.filter((take) => !isVideo(take.file)).map((take, index) => ({
+        id: take.id,
+        file: take.file,
+        label: `${story.title} / Shot ${shotIndex + 1} · ${shot.scene} / Image ${index + 1} · ${take.source}`,
+      })),
+    )),
+  ];
+}
 export function newStory(name: string): Story {
   return {
     id: crypto.randomUUID(),
@@ -226,13 +253,16 @@ export const command = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('repositories'), project: id }),
   z.strictObject({ op: z.literal('github'), repo: repository, sync: github }),
   z.object({ op: z.literal('checkComfy') }),
+  z.strictObject({ op: z.literal('jobProgress'), project: id, story: id.optional() }),
   z.object({ op: z.literal('create'), title, sample: z.boolean().optional() }),
   z.object({ op: z.literal('open'), project: id }),
   base.extend({ op: z.literal('add'), title }),
   base.extend({ op: z.literal('save'), story: storySchema, approve: id.optional() }),
   base.extend({ op: z.literal('propose'), ask }),
   base.extend({ op: z.literal('history') }),
-  base.extend({ op: z.literal('submit'), story: id, shot: id, workflow }),
+  base.extend({ op: z.literal('submit'), story: id, shot: id, workflow, referenceId: id.optional() }),
+  base.extend({ op: z.literal('uploadReference'), name: referenceName, data: z.base64().max(86666668) }),
+  base.strict().extend({ op: z.literal('deleteAsset'), asset: workspaceAsset }),
   base.extend({ op: z.enum(['refresh', 'cancel', 'abandon']), job: id }),
   base.extend({
     op: z.literal('attach'),

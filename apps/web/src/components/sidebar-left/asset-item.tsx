@@ -19,6 +19,8 @@ import {
   ContextMenuTrigger,
 } from "../ui/context-menu";
 import { AssetThumbnail } from "../ui/asset-thumbnail";
+import { Button } from "../ui/button";
+import { Icon } from "../ui/icon";
 import { MiddleEllipsis } from "../ui/middle-ellipsis";
 import { formatAssetDuration } from "@/utils";
 import { useLibrary } from "@/engine/library";
@@ -43,6 +45,7 @@ export type LazyAssetItemProps = {
   onMove(folder: string): void;
   /** Deletes the selection. */
   onDelete(): void;
+  onDeleteAsset?(): void;
 };
 
 /**
@@ -128,6 +131,23 @@ export function LazyAssetItem(props: LazyAssetItemProps) {
                   {duration()}
                 </span>
               </div>
+            )}
+          </Show>
+          <Show when={props.onDeleteAsset}>
+            {(remove) => (
+              <Button
+                variant="secondary"
+                size="icon-square"
+                class="absolute right-1 top-1 z-20"
+                aria-label={`Delete ${name()}`}
+                title={`Delete ${name()}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (confirm(`Delete "${name()}" from this project's assets?`)) remove()();
+                }}
+              >
+                <Icon name="trash" />
+              </Button>
             )}
           </Show>
         </div>

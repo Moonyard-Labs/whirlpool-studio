@@ -35,6 +35,8 @@ Follow the [desktop setup](docs/DEVELOPMENT.md) and run `npm run dev`. Select **
 
 Use one host at a time for a given workspace directory. Quit the desktop app or stop the browser server before switching hosts. The web dashboard (`npm run dev:web_v1`) also opens without signing in.
 
+Creating or opening a story brings up **Overview**. Select a shot to see its storyboard image above its video and edit the script and shot details alongside them. Story text, shot details, prompts and production notes appear as wrapped Markdown under field headings. Use each group’s Edit button to change the source text. Each generation panel shows its prompt and reference image. Pick a project image, upload a reference, or clear the selection. Video requires a reference and initially uses the approved storyboard image when one exists. Save prompt changes before generating alternatives. Use the arrows to compare takes without changing approval.
+
 ### Go from sample story to cut
 
 1. On an empty workspace, click **Try sample project** and open its story.
@@ -48,7 +50,7 @@ Use one host at a time for a given workspace directory. Quit the desktop app or 
 | --- | --- |
 | Write | Develop a premise, compare script alternatives, and explicitly approve a version. |
 | Storyboard | Set shot order, duration, camera, action, narration, and generation prompts. |
-| Review takes | Import local media, preview alternatives, and choose what goes into the cut. Changing a shot flags stale takes without replacing them. |
+| Review takes | Import local media, preview alternatives, and choose what goes into the cut. Use the trash icon or right-click **Delete** to remove unwanted takes and uploaded generation references. |
 | Assemble | Build a new editable composition from approved takes in shot order. Shots without approved takes leave gaps. |
 | Revisit | Review saved revisions and restore an earlier script as a new alternative without rolling back the project. |
 
@@ -56,7 +58,7 @@ Use one host at a time for a given workspace directory. Quit the desktop app or 
 
 - **MCP agents** can be attached to the story workspace from its **MCP** page. The desktop page toggles installed agents such as Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf or OpenCode, and both hosts offer a copy-ready per-harness setup script with an access token plus the server URL for another client.
 - **Codex** can propose alternate scripts, shot breakdowns, and focused edits. Install and sign in to the Codex CLI to use it. Requests send story or cut context to the configured Codex service; proposals are reviewed before they’re applied. See [Codex proposals](docs/AGENT_TOOLS.md).
-- **ComfyUI** can generate takes from your own API-format workflows. The default endpoint is `http://127.0.0.1:8188`; set `COMFY_URL` to use another private endpoint. See [generation setup and job recovery](docs/GENERATION_PIPELINES.md).
+- **ComfyUI** can generate takes from your own API-format workflows. Overview and Production show queue position and execution progress. The open workspace automatically imports finished takes for the current project. The default endpoint is `http://127.0.0.1:8188`. Set `COMFY_URL` to use another private endpoint. See [generation setup and job recovery](docs/GENERATION_PIPELINES.md).
 
 ## Storage and configuration
 
@@ -76,4 +78,4 @@ Source code is licensed under the [Mozilla Public License 2.0](LICENSE), subject
 
 Open **Production** to edit shared story memory, reusable prompts, narrator and mix notes, caption direction and the next session’s handoff. Append prompts from saved ComfyUI API JSON files, edit the shot prompts, then **Save revision**. Use **Reload revision** after an agent saves. The notebook is scoped to a story. It does not read private chat transcripts.
 
-The desktop MCP server includes five movie tools. For the browser host, keep `npm run studio` running and [configure the stdio bridge](docs/DEVELOPMENT.md#movie-mcp). Both hosts support [Klein keyframes, reference edits and LTX motion](docs/GENERATION_PIPELINES.md#movie-presets).
+The desktop MCP server includes nine movie tools, including project and story creation, shots and local media import. For the browser host, keep `npm run studio` running and [configure the stdio bridge](docs/DEVELOPMENT.md#movie-mcp). Both hosts support [Klein keyframes, reference edits and LTX motion](docs/GENERATION_PIPELINES.md#movie-presets).

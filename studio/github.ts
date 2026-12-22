@@ -17,14 +17,18 @@ type Sync = Extract<Command, { op: 'github' }>['sync'];
 const shared = projectSchema.omit({ jobs: true, cuts: true });
 type Shared = z.infer<typeof shared>;
 const limit = 1_000_000;
-function portable({ schema, id, title, stories }: Project): Shared {
-  return { schema, id, title, stories };
+function portable({ schema, id, title, generationAssets, stories }: Project): Shared {
+  return { schema, id, title, ...(generationAssets ? { generationAssets } : {}), stories };
 }
 function fingerprint(value: Shared) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 function validate(value: Shared) {
   const ids = new Set<string>();
+  for (const asset of value.generationAssets ?? []) {
+    if (ids.has(asset.id)) throw Error('Duplicate production identifier');
+    ids.add(asset.id);
+  }
   for (const story of value.stories) {
     validateStory(story);
     for (const item of [
@@ -39,6 +43,8 @@ function validate(value: Shared) {
   }
 }
 function keepRecords(local: Shared, remote: Shared) {
+  if (local.generationAssets?.some((asset) => !remote.generationAssets?.some((item) => isDeepStrictEqual(asset, item))))
+    throw Error('Pull would remove or change a generation reference');
   for (const story of local.stories) {
     const next = remote.stories.find((s) => s.id === story.id);
     if (!next) throw Error('Pull would remove a story');

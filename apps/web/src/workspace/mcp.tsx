@@ -13,7 +13,9 @@ export function Mcp() {
       <h3>Movie production</h3>
       <p>
         Start with <code>movie_read</code> to find saved stories and prompts. Save changes with{' '}
-        <code>movie_update</code>. Review them in Production → Reload revision.
+        <code>movie_update</code>. Start a project with <code>movie_create_project</code>. Add work made elsewhere with{' '}
+        <code>movie_create_story</code>,{' '}
+        <code>movie_add_shot</code> and <code>movie_import</code>. Review them in Production → Reload revision.
       </p>
       <Show when={!isDesktop()}>
         <p>
